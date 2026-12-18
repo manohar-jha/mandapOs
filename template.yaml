@@ -1,12 +1,38 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: MandapOS sample wedding planner
+Description: MandapOS fictional demo; private storage is opt-in after backend integration
+Parameters:
+  EnableWeddingStorage:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Enable only after Person 2 implements version checks and per-user authorization
+  JwtIssuer:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[^ ]+$'
+    Description: Existing trusted OIDC issuer; no identity service is created here
+  JwtAudience:
+    Type: String
+    Default: ''
+    Description: Existing application audience accepted by the issuer
+Conditions:
+  StorageEnabled: !And
+    - !Equals [!Ref EnableWeddingStorage, 'true']
+    - !Not [!Equals [!Ref JwtIssuer, '']]
+    - !Not [!Equals [!Ref JwtAudience, '']]
 Resources:
+  PlannerApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
   Planner:
     Type: AWS::Serverless::Function
     Properties:
       CodeUri: dist/
-      Runtime: node22.x
+      Runtime: nodejs22.x
       Handler: handler.handler
       MemorySize: 512
       Timeout: 10
@@ -14,13 +40,90 @@ Resources:
         Home:
           Type: HttpApi
           Properties:
+            ApiId: !Ref PlannerApi
             Path: /
             Method: GET
         Optimize:
           Type: HttpApi
           Properties:
+            ApiId: !Ref PlannerApi
             Path: /optimize
             Method: POST
+  PlannerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Planner}'
+      RetentionInDays: 7
+  WeddingsTable:
+    Type: AWS::DynamoDB::Table
+    Condition: StorageEnabled
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+  StorageApi:
+    Type: AWS::Serverless::HttpApi
+    Condition: StorageEnabled
+    Properties:
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 5
+        ThrottlingRateLimit: 2
+      Auth:
+        DefaultAuthorizer: WeddingJwt
+        Authorizers:
+          WeddingJwt:
+            IdentitySource: '$request.header.Authorization'
+            JwtConfiguration:
+              issuer: !Ref JwtIssuer
+              audience: [!Ref JwtAudience]
+  WeddingStorage:
+    Type: AWS::Serverless::Function
+    Condition: StorageEnabled
+    Properties:
+      CodeUri: dist/
+      Runtime: nodejs22.x
+      Handler: handler.handler
+      MemorySize: 512
+      Timeout: 10
+      Environment:
+        Variables:
+          WEDDINGS_TABLE: !Ref WeddingsTable
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: ['dynamodb:GetItem', 'dynamodb:PutItem']
+              Resource: !GetAtt WeddingsTable.Arn
+      Events:
+        GetWedding:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref StorageApi
+            Path: /weddings/{id}
+            Method: GET
+        PutWedding:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref StorageApi
+            Path: /weddings/{id}
+            Method: PUT
+  StorageLogs:
+    Type: AWS::Logs::LogGroup
+    Condition: StorageEnabled
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${WeddingStorage}'
+      RetentionInDays: 7
 Outputs:
   PlannerUrl:
-    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
+    Value: !Sub 'https://${PlannerApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/'
+  StorageUrl:
+    Condition: StorageEnabled
+    Value: !Sub 'https://${StorageApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+  WeddingsTableName:
+    Condition: StorageEnabled
+    Value: !Ref WeddingsTable

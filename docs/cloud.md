@@ -49,3 +49,162 @@ behavior or a visual browser inspection.
 The original demo still gives T07 60 minutes at 11:00 and zero at 12:30. The
 proposal moves Dadi from T07 to T02, moves 40 guests, improves matches 31/64 to
 64/64, and preserves all five accessible assignments.
+
+## Storage handoff to Person 2 (enablement blocked)
+
+The proposed table contract is `WEDDINGS_TABLE` with a string partition key `id`
+and no sort key or secondary index. Confirm this in Person 2's PR before enabling
+storage; the current main handler does not implement persistence. No claim of
+GET/PUT persistence or stale-write success is made by this branch.
+
+`WeddingsTable` uses PAY_PER_REQUEST and server-side encryption. Only the separate
+`WeddingStorage` function receives the environment variable and table-scoped
+`dynamodb:GetItem` / `dynamodb:PutItem` permissions. Use conditional PutItem for
+atomic optimistic concurrency; do not add Scan, wildcard resources or UpdateItem
+unless the final backend implementation needs them and the policy is reviewed.
+
+Required backend behavior before setting EnableWeddingStorage=true:
+
+- Handle API Gateway HTTP API v2 `rawPath`, `pathParameters.id`, HTTP method and
+  base64 bodies. GET /weddings/{id} returns the document or 404; PUT accepts the
+  agreed document and returns `{id, version}`. New documents start at version 0,
+  the first successful write returns 1, and a stale conditional write returns 409.
+- Store an internal owner identity derived from validated
+  `requestContext.authorizer.jwt.claims` (issuer plus subject). Never trust owner
+  identity from a body or header. Enforce it on reads and in conditional writes;
+  reject a different user without returning the wedding. Do not expose internal
+  owner attributes in the wedding JSON. JWT authentication alone is not record
+  authorization. Confirm the issuer's access-token/scope policy as part of this
+  handoff; frontend login is not implemented here.
+- Preserve `keepApartFrom` arrays and guest/table IDs, validate input and bound
+  its size, keep POST /optimize backward compatible, and log only counts/status.
+- Run two concurrent writes from the same version: exactly one succeeds and the
+  other gets 409. Test 404, malformed data and cross-user denial with mocked
+  DynamoDB locally, then repeat against an approved deployment.
+
+Storage is a separate conditional HTTP API with a default JWT authorizer. It is
+created only when EnableWeddingStorage=true AND JwtIssuer AND JwtAudience are
+nonempty; otherwise table, function, storage API and its logs/outputs are absent.
+No catch-all public route is defined. The public Planner function has no table
+permissions. The issuer must be an existing trusted HTTPS OIDC provider with an
+appropriate audience. See the [AWS SAM JWT example](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-controlling-access-to-apis-oauth2-authorizer.html).
+
+Person 1's current relative `/weddings/{id}` fetch does not target this separate
+StorageUrl and sends no bearer token. Keep server storage unavailable in the cloud
+demo until Person 1 configures an authenticated storage client (and an exact
+approved CORS origin if cross-origin), or the team agrees a same-origin routing
+change. No permissive CORS is added here. Local loopback persistence remains
+Person 2's responsibility. Browser save and offline optimization still work.
+
+## Validation and deployment procedure
+
+Local commands do not create AWS infrastructure:
+
+```sh
+npm ci
+npm test
+sam validate --lint --region ap-south-1
+sam build
+node server.js
+```
+
+SAM CLI can also run through `uvx --from aws-sam-cli sam ...` if it is not
+installed. Set SAM_CLI_TELEMETRY=0 to disable CLI telemetry. The template uses the
+Node.js 22 runtime and `handler.handler` resolves `dist/handler.cjs` as CommonJS
+([Lambda handler documentation](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html)).
+`sam build` stages the already bundled dist directory; run npm test first.
+
+Deployment is not authorized by this task. After explicit approval for resources,
+public endpoints, account and region, review the change set and run:
+
+```sh
+sam deploy --guided --region ap-south-1 --stack-name mandapos-demo
+```
+
+Leave EnableWeddingStorage=false for the demo. Do not enter issuer/audience and
+enable storage until both teammates' handoff requirements above have passed.
+SAM needs CAPABILITY_IAM for function roles. There is no custom domain, NAT
+Gateway, database provisioned capacity, identity pool or provisioned concurrency.
+The template limits HTTP APIs to a 2 request/sec rate with a burst of 5 and retains
+function logs for seven days. Throttles are best effort, not a spend cap.
+
+## Smoke tests and final integration checklist
+
+- [x] Clean install baseline, deterministic rebuild and isolated bundled GET/POST.
+- [x] Original Delhi 11:00/12:30 regression, 31→64 matches, five accessible seats.
+- [x] Delhi/Jaipur/Lucknow, changed dates, leap day and midnight rollover.
+- [x] 2D canvas shading and pin selection exercised with a fake DOM/canvas.
+- [x] Powertools JSON logs/EMF contain counts and no fixture identities.
+- [x] Storage condition truth table and least-privilege/JWT route tests.
+- [ ] Person 1 switches to shared forecast/cities and removes outdated labels.
+- [ ] Visual browser check: open dist/index.html directly, verify WebGL orbit,
+  top view, zoom/reset, and force a browser without WebGL to inspect fallback.
+  Automation here could not open file:// because browser policy rejects it.
+- [ ] In offline HTML: delay, optimize, cancel (old seats remain), optimize again,
+  apply (Dadi T02), export CSV, save/reopen a fictional wedding. Repeat with
+  Jaipur/Lucknow and a summer date. Existing review/export code is untouched.
+- [ ] Run `node server.js`, inspect http://127.0.0.1:4173 and repeat review/apply;
+  verify the review's Powertools metrics. Stop the process when done.
+- [ ] Person 2 confirms `id`/WEDDINGS_TABLE and tests storage/version/owner handling.
+- [ ] After approved deployment only: GET PlannerUrl is HTML; POST /optimize with
+  anonymous fictional fixture returns 200; malformed JSON returns 400. Inspect
+  MandapOS EMF and Seating run log counts. Public /weddings/test must be 404.
+- [ ] With approved private storage enabled: missing/invalid token is rejected by
+  the gateway; valid access returns 404 for a missing record, PUT v0 returns v1,
+  GET returns v1, stale PUT v0 returns 409, and another user cannot read or write.
+  Repeat with two concurrent writes, then verify local edits survive conflict.
+
+## Cost assumptions and cleanup
+
+Prices vary by region/account and free-tier eligibility; do not assume free
+usage. Illustrative US pricing from AWS's published examples, checked 18 Dec
+2026: 10,000 Lambda invocations at 512 MB and 100 ms use 500 GB-seconds, about
+$0.0083 compute plus $0.002 requests before allowances. At $1/million HTTP API
+calls, 10,000 small requests add about $0.01. These figures exclude HTML transfer,
+logs, storage and authentication. See [Lambda pricing](https://aws.amazon.com/lambda/pricing/)
+and [API Gateway pricing](https://aws.amazon.com/api-gateway/pricing/).
+
+Five continuously emitted custom metric series at an illustrative $0.30/metric
+month can cost about $1.50/month before allowances, so metrics can exceed demo
+compute costs; hourly proration and region pricing apply. Logs incur ingestion
+and retention charges. Keep low-cardinality service dimensions, never wedding or
+guest IDs. See [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/).
+
+If enabled, DynamoDB bills on-demand requests and stored bytes. A full wedding
+save consumes multiple 1 KB write units; reads are metered in 4 KB units.
+For example, 1,000 saves of a 32 KB item consume 32,000 standard write units,
+not 1,000. Use the selected region's current unit price. See
+[DynamoDB pricing](https://aws.amazon.com/dynamodb/pricing/).
+The large offline HTML is served on every page load; traffic/data transfer and
+public endpoint abuse can dominate costs. Use an approved billing alert and
+remove the demo promptly. No AWS cost has been incurred by local tests.
+
+After the demonstration, export any fictional data that should be kept, then
+review and run `sam delete --stack-name mandapos-demo --region ap-south-1` with
+approval. The demo table/log groups use CloudFormation's default deletion
+behavior; deletion or disabling storage removes those records. Confirm the stack,
+APIs, functions, table and log groups are gone; review SAM's artifact bucket for
+leftovers before deleting anything shared. Existing OIDC resources are external
+to this stack and are not removed by it. Stop local servers with Ctrl+C.
+
+## Final local evidence and PR notes (18 December 2026)
+
+- Final clean `npm ci`: successful, zero audit findings; `npm test`: 20/20 passed.
+- SAM CLI 1.175.0: `sam validate --lint --region ap-south-1` passed and `sam build`
+  succeeded. The no-package.json staging message is expected: all dependencies
+  are already bundled in dist/ and the isolated-bundle test exercises that case.
+- Loopback server: GET / returned HTML; POST /optimize returned 200 and T07 for
+  G001. The temporary server was stopped. No AWS invocation or deployment ran.
+- Browser visual inspection remains pending: the available browser blocked the
+  file:// URL. Fake-DOM fallback tests and asset/bundle checks passed.
+- Push was rejected with HTTP 403 for GitHub account `anshu-ai-arch`; no remote
+  branch or PR was created. Local branch is `feature/cloud`. Once repository
+  write access is granted, run `git push -u origin feature/cloud` and open a PR
+  against main; do not push main or force-push.
+
+Suggested PR title: **Share solar settings and add guarded cloud infrastructure**.
+The PR should call out Person 1's forecast/label/strict date-validation handoff
+and Person 2's storage/owner/version handoff above. The shared key `id` and
+WEDDINGS_TABLE mapping require backend confirmation. Until then keep cloud
+storage disabled. Merge the venue interface independently of backend progress,
+then rebuild and run the final checklist after combining teammate PRs.

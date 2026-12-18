@@ -58,3 +58,73 @@ test("isolated Lambda bundle serves offline HTML and emits anonymous structured 
     assert.doesNotMatch(html, /\/\*(CSS|JS)\*\//);
   } finally { rmSync(dir, {recursive: true, force: true}); }
 });
+
+// Parse CloudFormation intrinsics rather than searching YAML strings.
+import { parse } from "yaml";
+const tags = [
+  ["!Ref", "scalar", "Ref"], ["!Sub", "scalar", "Fn::Sub"],
+  ["!GetAtt", "scalar", "Fn::GetAtt"],
+  ["!And", "seq", "Fn::And"], ["!Not", "seq", "Fn::Not"],
+  ["!Equals", "seq", "Fn::Equals"],
+].map(([tag, collection, key]) => ({
+  tag,
+  ...(collection === "seq" ? {collection: "seq"} : {}),
+  resolve: value => ({[key]: collection === "seq" ? value.toJSON() : value}),
+}));
+const sam = parse(readFileSync("template.yaml", "utf8"), {customTags: tags});
+function evaluate(value, params) {
+  if (Array.isArray(value)) return value.map(v => evaluate(v, params));
+  if (value && typeof value === "object") {
+    if ("Ref" in value) return params[value.Ref];
+    if ("Fn::Equals" in value) {const [a, b] = evaluate(value["Fn::Equals"], params); return a === b;}
+    if ("Fn::Not" in value) return !evaluate(value["Fn::Not"][0], params);
+    if ("Fn::And" in value) return evaluate(value["Fn::And"], params).every(Boolean);
+    throw Error("Unknown condition expression");
+  }
+  return value;
+}
+
+test("storage resources stay off unless explicitly enabled with issuer and audience", () => {
+  assert.equal(sam.Parameters.EnableWeddingStorage.Default, "false");
+  for (const enabled of ["false", "true"]) for (const issuer of ["", "https://issuer.example"]) for (const audience of ["", "planner"]) {
+    assert.equal(evaluate(sam.Conditions.StorageEnabled, {EnableWeddingStorage: enabled, JwtIssuer: issuer, JwtAudience: audience}), enabled === "true" && !!issuer && !!audience);
+  }
+  for (const resource of ["WeddingsTable", "StorageApi", "WeddingStorage", "StorageLogs"])
+    assert.equal(sam.Resources[resource].Condition, "StorageEnabled");
+  assert.equal(sam.Outputs.StorageUrl.Condition, "StorageEnabled");
+});
+
+test("SAM isolates JWT storage routes and table permissions from the public demo", () => {
+  const r = sam.Resources;
+  for (const name of ["Planner", "WeddingStorage"]) {
+    const f = r[name].Properties;
+    assert.equal(f.Runtime, "nodejs22.x");
+    assert.equal(f.CodeUri, "dist/");
+    assert.equal(f.Handler, "handler.handler");
+    assert.equal(f.Timeout, 10);
+  }
+  const publicFunction = r.Planner.Properties;
+  assert.equal(publicFunction.Environment, undefined);
+  assert.equal(publicFunction.Policies, undefined);
+  assert.deepEqual(Object.values(publicFunction.Events).map(e => [e.Properties.Method, e.Properties.Path]), [["GET", "/"], ["POST", "/optimize"]]);
+  const storage = r.WeddingStorage.Properties;
+  assert.deepEqual(storage.Environment.Variables.WEDDINGS_TABLE, {Ref: "WeddingsTable"});
+  const policy = storage.Policies[0].Statement[0];
+  assert.deepEqual(policy.Action, ["dynamodb:GetItem", "dynamodb:PutItem"]);
+  assert.deepEqual(policy.Resource, {"Fn::GetAtt": "WeddingsTable.Arn"});
+  assert.equal(policy.Effect, "Allow");
+  assert.deepEqual(Object.values(storage.Events).map(e => [e.Properties.Method, e.Properties.Path]), [["GET", "/weddings/{id}"], ["PUT", "/weddings/{id}"]]);
+  for (const event of Object.values(storage.Events)) {
+    assert.deepEqual(event.Properties.ApiId, {Ref: "StorageApi"});
+    assert.equal(event.Properties.Auth, undefined); // Cannot bypass default authorizer.
+  }
+  const auth = r.StorageApi.Properties.Auth;
+  assert.equal(auth.DefaultAuthorizer, "WeddingJwt");
+  assert.deepEqual(auth.Authorizers.WeddingJwt, {IdentitySource: "$request.header.Authorization", JwtConfiguration: {issuer: {Ref: "JwtIssuer"}, audience: [{Ref: "JwtAudience"}]}});
+  const table = r.WeddingsTable.Properties;
+  assert.equal(table.BillingMode, "PAY_PER_REQUEST");
+  assert.deepEqual(table.KeySchema, [{AttributeName: "id", KeyType: "HASH"}]);
+  assert.deepEqual(table.AttributeDefinitions, [{AttributeName: "id", AttributeType: "S"}]);
+  assert.equal(table.SSESpecification.SSEEnabled, true);
+  for (const name of ["PlannerLogs", "StorageLogs"]) assert.equal(r[name].Properties.RetentionInDays, 7);
+});
