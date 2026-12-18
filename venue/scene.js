@@ -1,5 +1,5 @@
 import * as T from "three";
-import { tables, buildings, sun, lit } from "../shared/wedding.js";
+import { tables, buildings, sun, lit, solarSettings } from "../shared/wedding.js";
 export function venue(host, select) {
   const canvas = document.createElement("canvas");
   host.prepend(canvas);
@@ -12,6 +12,7 @@ export function venue(host, select) {
     pitch = 0.71,
     zoom = 1,
     minute = 660,
+    settings = solarSettings(),
     chosen = "T07",
     drag,
     panX = 0,
@@ -70,7 +71,7 @@ export function venue(host, select) {
     });
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    const s = sun(minute);
+    const s = sun(minute, settings);
     if (gl) {
       light.position.set(...s).multiplyScalar(45);
       if (
@@ -128,7 +129,8 @@ export function venue(host, select) {
   new ResizeObserver(render).observe(host);
   return {
     webgl: !!gl,
-    update(min, id) {
+    update(min, id, nextSettings) {
+      settings = solarSettings(nextSettings);
       chosen = id;
       minute = min;
       render();
