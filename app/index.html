@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>MandapOS · Wedding planner</title><style>/*CSS*/</style></head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 50 50" width="43" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M25 41Q9 28 25 6Q41 28 25 41ZM24 41Q6 37 7 15Q14 17 18 22M26 41Q44 37 43 15Q36 17 32 22M23 41Q6 43 2 27L10 29M27 41Q44 43 48 27L40 29M12 45H38"/><path d="M25 36Q18 29 25 19Q32 29 25 36" fill="#c98f38" stroke="#c98f38"/></svg>Mandap<span>OS</span></div>
+<nav><button data-page="venue" class="active">@Box Venue</button><button data-page="guests">@Users Guests</button><button data-page="seating">@Armchair Seating plan</button></nav>
+<div class="actions"><button id="export">@Download Export <span>CSV</span></button><button class="circle" id="help" aria-label="About this demo">@CircleHelp</button></div>
+</div></header>
+<main class="wrap">
+<section class="headline">
+<div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays 20 Dec 2026 <em></em> @MapPin The Rose Courtyard, Delhi</div></div>
+<div class="actions"><button id="delay">@Clock3 Delay 90 min</button><button class="primary" id="opt">@Sparkles Optimize seating</button></div>
+</section>
+<div id="alert" hidden></div>
+<section id="venue" class="grid">
+<div class="card map">
+<div id="scene">
+<div class="view"><button data-control="plan" id="plan">@Layers 3D view @ChevronDown</button></div>
+<div class="tools"><button data-control="in" aria-label="Zoom in">@Plus</button><button data-control="out" aria-label="Zoom out">@Minus</button><button data-control="reset" aria-label="Reset view">@Maximize</button></div>
+<div class="compass" title="North">@Navigation2 N</div>
+</div>
+<div class="time"><div class="timeHead"><div><strong>@Sun Sunlight simulation</strong><span class="small">Local time · IST</span></div><div class="actions"><button id="earlier" aria-label="15 minutes earlier">@ChevronLeft</button><b id="clock"></b><button id="later" aria-label="15 minutes later">@ChevronRight</button></div></div>
+<input aria-label="Event start time in minutes from midnight" type="range" id="range" min="540" max="960" step="15" value="660">
+<div class="ticks"></div></div>
+</div>
+<aside>
+<div class="card overview"><h2>Seating overview</h2><div id="stats"></div></div>
+<div class="card info" id="info"></div>
+</aside>
+</section>
+<section id="guests" class="card sheet" hidden>
+<div class="sectionTop"><h2>Guest list</h2><input id="find" placeholder="Search guests or families" aria-label="Search guests or families"><button id="add">@Plus Add guest</button></div>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Family</th><th>Light</th><th>Accessible seat</th><th>Table</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<section id="seating" hidden><div class="sectionTop"><h2>Seating plan</h2><button id="compare">@History Last optimization</button></div><div id="chart"></div></section>
+<footer><span id="mode"></span><button id="reset">@RotateCcw Reset demo</button></footer>
+</main>
+<dialog id="modal"><div class="modalHeader"><h2 id="mt"></h2><button id="close" aria-label="Close">@X</button></div><div id="content"></div></dialog>
+<div id="notice" role="status" hidden></div>
+<script>/*JS*/</script>
+</body></html>

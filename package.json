@@ -1,0 +1,26 @@
+{
+  "name": "mandapos",
+  "version": "1.0.0",
+  "description": "Sunlight-aware seating for a winter wedding",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "build": "node build.js",
+    "start": "node server.js",
+    "pretest": "node build.js",
+    "prestart": "node build.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@aws-lambda-powertools/logger": "^2.37.0",
+    "@aws-lambda-powertools/metrics": "^2.37.0",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.94.0",
+    "suncalc": "^1.9.0",
+    "three": "^0.187.0"
+  },
+  "private": true
+}

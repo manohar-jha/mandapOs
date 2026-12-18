@@ -1,0 +1,13 @@
+# MandapOS — Winter Hacks
+
+A baraat arrives 90 minutes late. The courtyard is the same, but the winter sun has moved. Dadi’s table will now spend the next hour in shade. How can a planner help her without redoing the entire seating chart?
+
+MandapOS shows the venue in 3D, estimates direct sunlight for each table and proposes a revised plan. The planner can inspect every move before accepting it. The solver checks capacity, designated accessible seats and guest separation rules while rewarding family proximity, preferred light and fewer changes.
+
+In our fictional Delhi wedding, the delayed start leaves 31 of 64 light preferences satisfied. The revised plan moves 40 of 100 guests, matches all 64 preferences and preserves five accessible seat assignments. Dadi and her family move together from Table 07 to Table 02.
+
+The demo runs the Lambda handler locally. AWS Lambda Powertools for TypeScript records structured logs and metrics. The review screen displays those metrics alongside proposed moves. A SAM template is included for future deployment. We tested the browser and local server versions.
+
+The model estimates clear-sky sunlight from building geometry. It does not predict warmth. The solver uses a heuristic and makes no guarantee of a globally optimal plan.
+
+**AI disclosure** — OpenAI ChatGPT and Codex assisted with ideation, coding, tests, documentation and demo preparation. The README lists third-party tools and licenses.

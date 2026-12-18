@@ -1,0 +1,578 @@
+import { venue } from "../venue/scene.js";
+import { sample, tables, forecast } from "../shared/wedding.js";
+import { solve } from "../solver/engine.js";
+import {
+  Sun,
+  Moon,
+  Accessibility,
+  Users,
+  Armchair,
+  CheckCircle,
+  ChevronRight,
+  Info,
+  UserRound,
+  ArrowRight,
+  Check,
+  TriangleAlert,
+} from "lucide";
+const icons = {
+  Sun,
+  Moon,
+  Accessibility,
+  Users,
+  Armchair,
+  CheckCircle,
+  ChevronRight,
+  Info,
+  UserRound,
+  ArrowRight,
+  Check,
+  TriangleAlert,
+};
+const icon = (name, cls = "") =>
+  '<svg aria-hidden="true" class="icon ' +
+  cls +
+  '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">' +
+  icons[name]
+    .map(
+      ([tag, attrs]) =>
+        "<" +
+        tag +
+        " " +
+        Object.entries(attrs)
+          .map(([k, v]) => k + '="' + v + '"')
+          .join(" ") +
+        "/>",
+    )
+    .join("") +
+  "</svg>";
+const $ = (id) => document.getElementById(id);
+const find = (id) => guests.find((g) => g.id === id);
+const esc = (s) =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+const time = (m) =>
+  (Math.floor(m / 60) % 12 || 12) +
+  ":" +
+  String(m % 60).padStart(2, "0") +
+  (m >= 720 ? " PM" : " AM");
+const label = (id) => (id ? "Table " + id.slice(1) : "Unseated");
+const api = location.protocol.startsWith("http") ? "/optimize" : "";
+let guests = sample(),
+  min = 660,
+  light = forecast(min),
+  assign = solve({ guests, tables, sunMinutesByTable: light }).assignments;
+let chosen = assign.G001,
+  base = min,
+  dirty = false,
+  report = "",
+  page = "venue",
+  timer,
+  revision = 0;
+const map = venue($("scene"), (id) => {
+  chosen = id;
+  render();
+});
+$("mode").textContent =
+  "Sample wedding · " +
+  (api
+    ? location.hostname.endsWith("amazonaws.com")
+      ? "AWS Lambda"
+      : "Server solver"
+    : "Offline solver") +
+  " · " +
+  (map.webgl ? "Drag to orbit" : "2D floor plan");
+if (!map.webgl) {
+  $("plan").textContent = "2D view";
+  $("plan").disabled = true;
+}
+function modal(title, body) {
+  $("mt").textContent = title;
+  $("content").innerHTML = body;
+  if (!$("modal").open) $("modal").showModal();
+  $("modal").scrollTop = 0;
+}
+$("close").onclick = () => $("modal").close();
+function notice(s) {
+  clearTimeout(timer);
+  $("notice").textContent = s;
+  $("notice").hidden = false;
+  timer = setTimeout(() => ($("notice").hidden = true), 3500);
+}
+function navigate(to) {
+  page = to;
+  for (const p of ["venue", "guests", "seating"]) $(p).hidden = p !== to;
+  document
+    .querySelectorAll("nav button")
+    .forEach((b) => b.classList.toggle("active", b.dataset.page === to));
+  render();
+}
+function summary(a) {
+  const prefer = guests.filter((g) => g.sunPreference !== "any");
+  const met = prefer.filter((g) =>
+    g.sunPreference === "sun" ? light[a[g.id]] >= 30 : light[a[g.id]] < 30,
+  ).length;
+  const access = guests.filter((g) => g.needsAccessibleSeat);
+  const satisfied = tables.reduce(
+    (s, t) =>
+      s +
+      Math.min(
+        t.accessibleSeats,
+        access.filter((g) => a[g.id] === t.id).length,
+      ),
+    0,
+  );
+  return {
+    met,
+    n: prefer.length,
+    pct: prefer.length ? Math.round((met * 100) / prefer.length) : 100,
+    access: access.length,
+    satisfied,
+  };
+}
+function overview() {
+  const s = summary(assign);
+  const stats = [
+    ["Users", "Guests", guests.length],
+    ["Armchair", "Tables", tables.length],
+    ["UserRound", "Seated", guests.filter((g) => assign[g.id]).length],
+  ];
+  $("stats").innerHTML =
+    '<div class="stats">' +
+    stats
+      .map(
+        ([i, t, n]) =>
+          '<div class="stat"><b>' +
+          n +
+          '</b><span class="small">' +
+          icon(i) +
+          t +
+          "</span></div>",
+      )
+      .join("") +
+    "</div>" +
+    '<div class="row"><span>Light preferences met</span><b>' +
+    s.pct +
+    '%</b></div><div class="progress"><div style="width:' +
+    s.pct +
+    '%"></div></div>' +
+    '<div class="good">' +
+    icon(s.satisfied === s.access ? "CheckCircle" : "TriangleAlert") +
+    s.satisfied +
+    " of " +
+    s.access +
+    " accessible seats matched</div>";
+}
+function person(g) {
+  return (
+    '<div class="person"><span class="avatar">' +
+    esc(
+      g.name
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 2),
+    ) +
+    "</span><span>" +
+    esc(g.name) +
+    "</span>" +
+    (g.needsAccessibleSeat
+      ? '<span title="Accessible seat">' +
+        icon("Accessibility", "access") +
+        "</span>"
+      : "") +
+    (g.sunPreference !== "any"
+      ? '<span title="Prefers ' +
+        g.sunPreference +
+        '">' +
+        icon(g.sunPreference === "sun" ? "Sun" : "Moon", g.sunPreference) +
+        "</span>"
+      : "") +
+    "</div>"
+  );
+}
+function card(t, all = false) {
+  const group = guests.filter((g) => assign[g.id] === t.id),
+    n = light[t.id];
+  return (
+    '<div class="row"><h2>' +
+    label(t.id) +
+    '</h2><span class="badge ' +
+    (n < 30 ? "shade" : "") +
+    '">' +
+    icon(n < 30 ? "Moon" : "Sun") +
+    n +
+    " min sun</span></div>" +
+    '<div class="muted">' +
+    group.length +
+    " / " +
+    t.capacity +
+    " seats filled &nbsp; · &nbsp; " +
+    t.accessibleSeats +
+    " accessible</div>" +
+    (group.length
+      ? group
+          .slice(0, all ? 10 : 3)
+          .map(person)
+          .join("")
+      : '<p class="small">No guests assigned.</p>') +
+    '<button class="link" data-' +
+    (all ? "locate" : "details") +
+    '="' +
+    t.id +
+    '">' +
+    (all ? "Show on map" : "View table details") +
+    icon("ChevronRight") +
+    "</button>"
+  );
+}
+function rows() {
+  const list = guests.filter((g) =>
+    (g.name + " " + g.familyId)
+      .toLowerCase()
+      .includes($("find").value.toLowerCase()),
+  );
+  $("rows").innerHTML =
+    list
+      .map(
+        (g) =>
+          "<tr><td>" +
+          esc(g.name) +
+          "</td><td>" +
+          esc(g.familyId) +
+          "</td><td>" +
+          { sun: "Sun", shade: "Shade", any: "Either" }[g.sunPreference] +
+          "</td><td>" +
+          (g.needsAccessibleSeat ? "Yes" : "—") +
+          "</td><td>" +
+          label(assign[g.id]) +
+          '</td><td><button class="link" data-edit="' +
+          g.id +
+          '">Edit</button></td></tr>',
+      )
+      .join("") || "<tr><td>No guests found</td></tr>";
+}
+function render() {
+  const change = base !== min || dirty;
+  $("alert").hidden = !change;
+  const table = assign.G001,
+    loss = !dirty && light[table] < forecast(base)[table];
+  $("alert").innerHTML =
+    icon("Info") +
+    (dirty
+      ? "Guest list changed. Review the seating for " + time(min) + "."
+      : "Start shifted from " +
+        time(base) +
+        " to " +
+        time(min) +
+        ". " +
+        (loss
+          ? esc(guests[0].name) +
+            " at " +
+            label(table) +
+            " now has " +
+            light[table] +
+            " min of sun instead of " +
+            forecast(base)[table] +
+            "."
+          : "Check the new light preferences before optimizing.")) +
+    (!dirty
+      ? '<button class="link" data-minute="' +
+        base +
+        '">Undo time change</button>'
+      : "");
+  $("delay").disabled = min > 870;
+  if (page === "venue") {
+    $("range").value = min;
+    $("range").style.setProperty("--p", ((min - 540) / 420) * 100 + "%");
+    $("clock").textContent = time(min);
+    map.update(min, chosen);
+    overview();
+    $("info").innerHTML = card(tables.find((t) => t.id === chosen));
+  } else if (page === "guests") rows();
+  else
+    $("chart").innerHTML = tables
+      .map((t) => '<div class="card info">' + card(t, true) + "</div>")
+      .join("");
+}
+function setTime(n) {
+  min = Math.max(540, Math.min(960, n));
+  light = forecast(min);
+  revision++;
+  render();
+}
+$("range").oninput = (e) => setTime(+e.target.value);
+$("delay").onclick = () => setTime(min + 90);
+$("earlier").onclick = () => setTime(min - 15);
+$("later").onclick = () => setTime(min + 15);
+$("find").oninput = rows;
+document.querySelector(".ticks").innerHTML = Array.from(
+  { length: 8 },
+  (_, i) =>
+    '<button data-minute="' +
+    (540 + i * 60) +
+    '">' +
+    time(540 + i * 60).replace(":00", "") +
+    "</button>",
+).join("");
+function details(id) {
+  const t = tables.find((t) => t.id === id);
+  modal(
+    label(id),
+    " <p>" +
+      light[id] +
+      " estimated minutes of direct sunlight between " +
+      time(min) +
+      " and " +
+      time(min + 60) +
+      ". " +
+      t.accessibleSeats +
+      " designated accessible seats.</p>" +
+      guests
+        .filter((g) => assign[g.id] === id)
+        .map(person)
+        .join(""),
+  );
+}
+function edit(g) {
+  if (!g && guests.length === 120) return notice("All 120 seats are in use.");
+  const id = g?.id || "G" + String(guests.length + 1).padStart(3, "0");
+  modal(
+    g ? "Edit guest" : "Add guest",
+    '<form id="edit"><label>Guest name<input id="name" required maxlength="55" value="' +
+      esc(g?.name || "") +
+      '"></label><label>Family group<input id="family" required maxlength="40" value="' +
+      esc(g?.familyId || "") +
+      '"></label><label>Light preference<select id="pref"><option value="any">Either</option><option value="sun">Sunlight</option><option value="shade">Shade</option></select></label><label><input type="checkbox" id="accessible" ' +
+      (g?.needsAccessibleSeat ? "checked" : "") +
+      '> Needs an accessible seat</label><label>Keep apart from<select id="apart"><option value="">Nobody</option>' +
+      guests
+        .filter((x) => x.id !== id)
+        .map((x) => '<option value="' + x.id + '">' + esc(x.name) + "</option>")
+        .join("") +
+      '</select></label><button class="primary">Save guest</button></form>',
+  );
+  $("pref").value = g?.sunPreference || "any";
+  $("apart").value = g?.keepApartFrom[0] || "";
+  $("edit").onsubmit = (e) => {
+    e.preventDefault();
+    if (!$("name").value.trim() || !$("family").value.trim()) return;
+    const guest = {
+      id,
+      name: $("name").value.trim(),
+      familyId: $("family").value.trim(),
+      sunPreference: $("pref").value,
+      needsAccessibleSeat: $("accessible").checked,
+      keepApartFrom: $("apart").value ? [$("apart").value] : [],
+    };
+    if (g) Object.assign(g, guest);
+    else guests.push(guest);
+    dirty = true;
+    revision++;
+    $("modal").close();
+    render();
+  };
+}
+$("add").onclick = () => edit();
+function compare() {
+  modal(
+    "Seating comparison",
+    report ||
+      "<p>Change the start time and optimize seating to compare the plans.</p>",
+  );
+}
+$("compare").onclick = compare;
+$("opt").onclick = async () => {
+  const payload = {
+    guests: guests.map(
+      ({
+        id,
+        sunPreference,
+        needsAccessibleSeat,
+        keepApartFrom,
+        familyId,
+      }) => ({
+        id,
+        sunPreference,
+        needsAccessibleSeat,
+        keepApartFrom,
+        familyId: guests.find((g) => g.familyId === familyId).id,
+      }),
+    ),
+    tables,
+    sunMinutesByTable: light,
+    previousAssignments: assign,
+  };
+  const rev = revision;
+  $("opt").disabled = true;
+  try {
+    const result = api
+      ? await (
+          await fetch(api, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(15000),
+          })
+        ).json()
+      : solve(payload);
+    if (rev !== revision)
+      return notice("Inputs changed. Run the optimizer again.");
+    if (result.warnings?.length)
+      return modal(
+        "Review constraints",
+        "<p>" + esc(result.warnings[0]) + "</p>",
+      );
+    const { assignments: next, movedGuestIds: moves } = result;
+    const before = summary(assign),
+      after = summary(next);
+    const changes = guests.filter((g) => next[g.id] !== assign[g.id]);
+    let proposal =
+      "<p>At " +
+      time(min) +
+      ", " +
+      after.met +
+      " of " +
+      after.n +
+      " light preferences are met. " +
+      moves.length +
+      ' guests change tables.</p><div class="row"><b>Light preferences</b><b>' +
+      before.pct +
+      "% → " +
+      after.pct +
+      '%</b></div><p class="good">' +
+      icon("CheckCircle") +
+      after.satisfied +
+      " of " +
+      after.access +
+      " accessible seats matched</p>";
+    if (result.metrics)
+      proposal +=
+        '<details class="aws"><summary>AWS Lambda Powertools · Run metrics</summary><p>Solver time · ' +
+        result.metrics.SolveTime +
+        " ms<br>Light matches · " +
+        result.metrics.MatchedBefore +
+        " → " +
+        result.metrics.MatchedAfter +
+        " guests<br>Guests moved · " +
+        result.metrics.GuestsMoved +
+        "</p><pre>" +
+        esc(JSON.stringify(result.metrics, null, 2)) +
+        "</pre></details>";
+    if (changes.length)
+      proposal +=
+        "<h3>Table changes</h3>" +
+        changes
+          .map(
+            ({ id, name }) =>
+              '<div class="person"><span>' +
+              esc(name) +
+              "</span><span></span>" +
+              label(assign[id]) +
+              " → " +
+              label(next[id]) +
+              "<small>" +
+              (light[assign[id]] ?? "—") +
+              " → " +
+              light[next[id]] +
+              " min sun</small></div>",
+          )
+          .join("");
+    else proposal += "<p>All current assignments can stay in place.</p>";
+    modal(
+      "Review seating",
+      proposal +
+        '<div class="apply actions"><button id="cancel">Cancel</button><button class="primary" id="apply">Apply plan</button></div>',
+    );
+    $("cancel").onclick = () => $("modal").close();
+    $("apply").onclick = () => {
+      report = proposal;
+      if (moves.includes("G001")) chosen = next.G001;
+      assign = next;
+      base = min;
+      dirty = false;
+      render();
+      $("modal").close();
+      notice("Plan applied · " + moves.length + " guests moved");
+    };
+  } catch {
+    modal(
+      "Could not optimize",
+      "<p>The solver endpoint did not respond correctly. Your previous seating is unchanged. Check the server or use the standalone offline file.</p>",
+    );
+  } finally {
+    $("opt").disabled = false;
+  }
+};
+$("help").onclick = () =>
+  modal(
+    "About MandapOS",
+    "<p>This sample wedding uses Delhi’s sun position on 20 December 2026 and a fictional venue. Drag to orbit, or zoom in and drag to pan. Select a table to see its guests.</p><p>Sun minutes estimate direct light at each table centre during the following hour. Buildings are modelled. Clouds, trees and decorations are excluded from scoring. Sun preference means at least 30 minutes. Shade means less.</p><p>The solver checks capacity, designated accessible seats and separation rules. It rewards preferred light, sitting with family and fewer moves. It does not certify physical accessibility.</p><p>Changes last until you reload. Export a CSV to keep your results.</p>",
+  );
+$("reset").onclick = () =>
+  modal(
+    "Reset the demo?",
+    '<p>This clears guest edits and restores the 11 AM sample plan.</p><button class="primary" id="confirmReset">Reset wedding</button>',
+  );
+$("export").onclick = () => {
+  const quote = (v) =>
+    '"' +
+    String(v)
+      .replace(/^([=+@\-\t\r])/, "'$1")
+      .replaceAll('"', '""') +
+    '"';
+  const csv = [
+    [
+      "Guest",
+      "Family",
+      "Preference",
+      "Accessible seat needed",
+      "Table",
+      "Start IST",
+      "Sun minutes",
+      "Plan status",
+    ],
+    ...guests.map((g) => [
+      g.name,
+      g.familyId,
+      g.sunPreference,
+      g.needsAccessibleSeat,
+      label(assign[g.id]),
+      time(min),
+      light[assign[g.id]] ?? "",
+      dirty || base !== min ? "Needs review" : "Optimized",
+    ]),
+  ]
+    .map((r) => r.map(quote).join(","))
+    .join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob(["\uFEFF" + csv], { type: "text/csv" }),
+  );
+  a.download = "MandapOS-seating.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.page) navigate(d.page);
+  if (d.control) {
+    const top = map.control(d.control);
+    $("plan").childNodes[1].textContent = top ? " 2D view " : " 3D view ";
+  }
+  if (d.minute) setTime(+d.minute);
+  if (d.edit) edit(find(d.edit));
+  if (d.details) details(d.details);
+  if (d.locate) {
+    chosen = d.locate;
+    navigate("venue");
+    window.scrollTo(0, 0);
+  }
+  if (b.id === "confirmReset") location.reload();
+});
+render();

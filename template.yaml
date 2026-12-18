@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: MandapOS sample wedding planner
+Resources:
+  Planner:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/
+      Runtime: node22.x
+      Handler: handler.handler
+      MemorySize: 512
+      Timeout: 10
+      Events:
+        Home:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: GET
+        Optimize:
+          Type: HttpApi
+          Properties:
+            Path: /optimize
+            Method: POST
+Outputs:
+  PlannerUrl:
+    Value: !Sub "https://${ServerlessHttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/"
