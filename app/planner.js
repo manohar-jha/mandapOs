@@ -1,10 +1,5 @@
-import SunCalc from "suncalc";
-import { tables, lit, forecast } from "../shared/wedding.js";
-export const cities = {
-  Delhi: [28.6139, 77.209],
-  Jaipur: [26.9124, 75.7873],
-  Lucknow: [26.8467, 80.9462],
-};
+import {tables, cities, forecast} from '../shared/wedding.js'
+export { cities, forecast as estimate }
 export const defaults = {
   coupleNames: "Aarav & Meera",
   city: "Delhi",
@@ -12,21 +7,6 @@ export const defaults = {
   venueId: "courtyard",
   version: 0,
 };
-export function estimate(min, w) {
-  if (w.city === "Delhi" && w.date === defaults.date) return forecast(min, w);
-  const rays = Array.from({ length: 60 }, (_, i) => {
-    const { azimuth: a, altitude: h } = SunCalc.getPosition(
-      new Date(
-        Date.parse(w.date + "T00:00:00+05:30") + (min + i + 0.5) * 60000,
-      ),
-      ...cities[w.city],
-    );
-    return [-Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)];
-  });
-  return Object.fromEntries(
-    tables.map((t) => [t.id, rays.filter((s) => lit(t, s)).length]),
-  );
-}
 export const header =
   "id,name,familyId,sunPreference,needsAccessibleSeat,keepApartFrom";
 export const template =
@@ -132,7 +112,7 @@ export function validDoc(w) {
     Number.isInteger(w.version) &&
     w.version >= 0 &&
     /^\d{4}-\d\d-\d\d$/.test(w.date) &&
-    Number.isFinite(Date.parse(w.date)) &&
+    Number.isFinite(Date.parse(w.date)) && new Date(w.date).toISOString().slice(0,10)===w.date &&
     Number.isInteger(w.startMin) &&
     w.startMin >= 540 &&
     w.startMin <= 960 &&

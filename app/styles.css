@@ -963,3 +963,4 @@ h1,
     text-align: right;
   }
 }
+.reason{border-top:1px solid var(--line);padding:14px 0}.reason p{margin:5px 0 0;color:var(--muted);font-size:13px}.reason .row{flex-wrap:wrap;overflow-wrap:anywhere}.reason span{font-size:13px;color:var(--red)}

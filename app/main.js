@@ -272,9 +272,7 @@ function render() {
     revision === savedRev ? savedLabel : "Unsaved changes";
   $("opt").disabled = !guests.length;
   $("mode").textContent =
-    (wedding.city === "Delhi" && wedding.date === defaults.date
-      ? "Rose Courtyard"
-      : "Light scores use event settings · Visual shadows show Delhi, 20 Dec 2026") +
+    "Rose Courtyard · " + wedding.city + " · " + wedding.date +
     (api ? " · Server solver" : " · Offline solver");
   const change = base !== min || dirty;
   $("alert").hidden = !change;
@@ -494,17 +492,7 @@ $("opt").onclick = async () => {
         changes
           .map(
             ({ id, name }) =>
-              '<div class="person"><span>' +
-              esc(name) +
-              "</span><span></span>" +
-              label(assign[id]) +
-              " → " +
-              label(next[id]) +
-              "<small>" +
-              (light[assign[id]] ?? "—") +
-              " → " +
-              light[next[id]] +
-              " min sun</small></div>",
+              `<div class="reason"><div class="row"><b>${esc(name)}</b><span>${label(assign[id])} → ${label(next[id])}</span></div><p>${esc(result.reasonsByGuestId?.[id]||'Assigned with the current constraints.')}</p></div>`,
           )
           .join("");
     else proposal += "<p>All current assignments can stay in place.</p>";
@@ -516,7 +504,7 @@ $("opt").onclick = async () => {
     $("cancel").onclick = () => $("modal").close();
     $("apply").onclick = () => {
       report = proposal;
-      if (moves.includes("G001")) chosen = next.G001;
+      if (moves.includes(guests[0]?.id)) chosen = next[guests[0].id];
       assign = next;
       base = min;
       dirty = false;
