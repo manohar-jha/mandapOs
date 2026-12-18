@@ -6,7 +6,7 @@ MandapOS shows the venue in 3D, estimates direct sunlight for each table and pro
 
 In our fictional Delhi wedding, the delayed start leaves 31 of 64 light preferences satisfied. The revised plan moves 40 of 100 guests, matches all 64 preferences and preserves five accessible seat assignments. Dadi and her family move together from Table 07 to Table 02.
 
-Planners can also create a wedding, preview a guest CSV, validate exclusions and keep a browser copy. Custom dates and cities affect the numerical sunlight estimates. The visual shadows still use the sample settings.
+Planners can also create a wedding, preview a guest CSV, validate exclusions and keep a browser copy. Custom dates and cities update the rendered sun and light estimates together. The Impact view compares preferences, accessible seating, guest movements and family groups. Planners can inspect individual changes, print the comparison and reopen a locally saved wedding.
 
 The demo runs the Lambda handler locally. AWS Lambda Powertools for TypeScript records structured logs and metrics. The review screen displays those metrics alongside proposed moves. A SAM template is included for future deployment. We tested the browser and local server versions.
 

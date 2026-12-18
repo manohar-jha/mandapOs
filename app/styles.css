@@ -1442,3 +1442,41 @@ button:active {
     width: 100%;
   }
 }
+@media (max-width: 600px) {
+  .project {
+    justify-content: space-between;
+  }
+  .project button {
+    font-size: 11px;
+    gap: 3px;
+    padding: 0 3px;
+  }
+  .project #status {
+    display: block;
+    width: auto;
+    font-size: 11px;
+  }
+  .project #sample {
+    display: none;
+  }
+  .project #account:not([hidden]) {
+    order: 5;
+  }
+  .project + .headline {
+    margin-top: 4px;
+  }
+  #status:before {
+    margin: 0 3px 1px;
+  }
+}
+@media (max-width: 365px) {
+  .project button svg.icon {
+    display: none;
+  }
+  .metadata em {
+    display: none;
+  }
+  nav button {
+    font-size: 11px;
+  }
+}

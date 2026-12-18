@@ -1,3 +1,4 @@
+import { account, accessConfig, active } from "./access.js";
 import { dashboard } from "./impact.js";
 let lastImpact = null;
 import { venue } from "../venue/scene.js";
@@ -749,7 +750,12 @@ function snapshot() {
     assignments: assign,
   };
 }
+account($("account"), notice);
 function storageDialog(save) {
+  const localServer = ["localhost", "127.0.0.1", "[::1]"].includes(
+    location.hostname,
+  );
+  const allowStorage = api && (accessConfig ? active() : localServer);
   const doc = snapshot();
   let local = [];
   try {
@@ -785,7 +791,7 @@ function storageDialog(save) {
                 " guests</button>",
             )
             .join("") || "<p>No browser copies yet.</p>") +
-      (api
+      (allowStorage
         ? '<hr><label>Server wedding ID<input id="wid" value="' +
           esc(doc.id) +
           '" ' +
@@ -793,6 +799,11 @@ function storageDialog(save) {
           '></label><button id="network">' +
           (save ? "Save to server" : "Open from server") +
           "</button>"
+        : "") +
+      (api && !allowStorage
+        ? accessConfig
+          ? "<p>Sign in to use private storage.</p>"
+          : "<p>Server storage is not configured. Use a browser copy.</p>"
         : "") +
       '<p id="feedback" role="alert"></p>',
   );
@@ -825,7 +836,7 @@ function storageDialog(save) {
         fail.textContent = e.message;
       }
     };
-  if (api)
+  if (allowStorage)
     $("network").onclick = async (e) => {
       const button = e.target,
         rev = revision;

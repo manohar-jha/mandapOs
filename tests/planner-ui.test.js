@@ -99,3 +99,25 @@ test("unseated guests are not counted as shaded, matched or together", () => {
   const d = measure(sample(), {}, forecast(660));
   assert.deepEqual([d.met, d.matched, d.together, d.seated], [0, 0, 0, 0]);
 });
+
+import { checkedConfig, storageRequest } from "../app/access.js";
+test("reject unsafe storage configuration and omit bearer credentials in local mode", () => {
+  const config = {
+    clientId: "demo",
+    scope: "weddings",
+    storageOrigin: "https://store.example",
+    authorizeUrl: "https://auth.example/login",
+    tokenUrl: "https://auth.example/token",
+  };
+  assert.equal(checkedConfig(config), config);
+  assert.throws(() =>
+    checkedConfig({ ...config, storageOrigin: "http://store.example" }),
+  );
+  assert.throws(() =>
+    checkedConfig({ ...config, storageOrigin: "https://store.example/path" }),
+  );
+  assert.deepEqual(storageRequest("demo"), {
+    url: "/weddings/demo",
+    headers: {},
+  });
+});

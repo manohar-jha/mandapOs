@@ -2,7 +2,9 @@
 
 A wedding planner can test a delay before moving anyone. This demo uses one fictional Delhi courtyard on 20 December 2026, 12 tables, 120 seats and 100 sample guests.
 
-[Watch the 66-second captioned demo](demo/MandapOS-Demo.mp4)
+[Watch the narrated impact demo](demo/MandapOS-Impact.mp4) · [Original captioned demo](demo/MandapOS-Demo.mp4)
+
+The narrated walkthrough uses screenshots from the running planner and a synthetic English voice.
 
 ## Run it
 
@@ -12,11 +14,17 @@ After cloning, run `npm ci` and `npm run build`. Open `dist/index.html` to run t
 
 Choose Create wedding, enter names, date, city and start time, then import the CSV template from Guests. The current preset is Rose Courtyard. Guest IDs use G and three digits. Use sun, shade or any, true or false for accessible seating and pipe-separated IDs for separation. Previewing a file leaves the current plan intact. Confirming replaces the guest list and clears old seats. Save before switching weddings.
 
-Custom estimates use Delhi, Jaipur or Lucknow coordinates and the event date. The current 3D shadows and 2D shading still illustrate Delhi on 20 December 2026. Use the numeric table scores for custom weddings until the venue module supports settings.
+Delhi, Jaipur and Lucknow share one solar model for the 3D sun, 2D shading and the following hour’s estimates. The map shows the selected instant.
 
-The HTTP app can request PUT and GET /weddings/{id}. These depend on the separate backend branch. A conflict preserves local edits. Save in browser before opening another version. No live persistence endpoint has been verified.
+## Impact report
 
-For the **AWS open-source demo**, use the local server. Install Node.js 22 or 24, then run these commands from this directory.
+Delay the sample wedding by 90 minutes and select **Impact**. Preview compares the current and proposed seats at the same time without applying changes. After approval it compares the two plans from that run until you change inputs or reload. Search the change list by guest or print the report. A family counts as together if all members of a group of at least two share a table. Guests without a light preference are excluded from the light match rate.
+
+## Storage
+
+Local HTTP saves use SQLite. On a stale version, save a browser copy before loading the newer version. For the cloud site, private storage stays off by default. To enable sign-in, the deployment owner needs to set the public settings in `app/access.js` before building. Configure HTTPS authorizeUrl, tokenUrl, storageOrigin (no path), clientId and scope for a public authorization-code client with PKCE. Register the exact page URL without query or fragment, require the correct API audience, support token requests from the planner origin, and allow that exact origin on the storage API for authorized GET/PUT and preflight. Never embed secrets. The access token stays in memory and signing out clears this page’s session only. The popup flow was tested with a simulated provider. Live sign-in and DynamoDB require deployment validation. Use sample data only.
+
+For the **AWS open-source demo**, use the local server. Install Node.js 22.13+ or 24, then run these commands from this directory.
 
 ```sh
 npm ci
@@ -48,7 +56,7 @@ The shared fixture creates stable guest and table IDs. The app sends anonymous f
 
 ## How it works
 
-The start time is in IST. SunCalc estimates solar altitude and azimuth at Delhi coordinates. Each table centre sits 0.8 m above the ground. At the midpoint of each of the next 60 minutes, the planner tests a ray from that centre toward the sun against five building prisms. Three.js draws the courtyard and shadows. Trees and decorations cast visual shadows but are excluded from the numerical estimate. Weather, clouds, temperature and actual access routes are outside the model.
+The start time is in IST. SunCalc estimates solar altitude and azimuth at the selected city’s coordinates. Each table centre sits 0.8 m above the ground. At the midpoint of each of the next 60 minutes, the planner tests a ray from that centre toward the sun against five building prisms. Three.js draws the courtyard and shadows. Trees and decorations cast visual shadows but are excluded from the numerical estimate. Weather, clouds, temperature and actual access routes are outside the model.
 
 The solver places constrained guests first and tests moves and pair swaps over up to eight passes. It enforces seat count, designated accessible seat count and pair exclusions. Its score rewards each preferred minute, keeping an existing table (+21) and each family pair together (+5). This heuristic can miss feasible assignments and does not guarantee minimum changes. A light match means at least 30 minutes for sun or under 30 for shade. Guests without a preference are excluded from the match percentage.
 

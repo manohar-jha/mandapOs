@@ -1,3 +1,4 @@
+import { storageRequest } from "./access.js";
 import { tables, cities, forecast } from "../shared/wedding.js";
 export { cities, forecast as estimate };
 export const defaults = {
@@ -132,12 +133,16 @@ export function validDoc(w) {
 export async function remote(id, data) {
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id))
     throw Error("Enter a valid wedding ID.");
-  const res = await fetch("/weddings/" + id, {
+  const target = storageRequest(id);
+  const res = await fetch(target.url, {
+    redirect: "error",
     method: data ? "PUT" : "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...target.headers },
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(10000),
   });
+  if (res.status === 401 || res.status === 403)
+    throw Error("Storage access denied. Sign in again.");
   if (res.status === 409)
     throw Error("A newer version exists. Save a local copy before opening it.");
   if (!res.ok)
