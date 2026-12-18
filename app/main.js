@@ -1,3 +1,5 @@
+import { dashboard } from "./impact.js";
+let lastImpact = null;
 import { venue } from "../venue/scene.js";
 import {
   defaults,
@@ -116,7 +118,8 @@ function notice(s) {
 }
 function navigate(to) {
   page = to;
-  for (const p of ["venue", "guests", "seating"]) $(p).hidden = p !== to;
+  for (const p of ["venue", "guests", "seating", "impact"])
+    $(p).hidden = p !== to;
   document
     .querySelectorAll("nav button")
     .forEach((b) => b.classList.toggle("active", b.dataset.page === to));
@@ -167,16 +170,16 @@ function overview() {
       .join("") +
     "</div>" +
     '<div class="row"><span>Light preferences met</span><b>' +
-    s.pct +
-    '%</b></div><div class="progress"><div style="width:' +
-    s.pct +
+    (s.n ? s.pct + "%" : "—") +
+    '</b></div><div class="progress"><div style="width:' +
+    (s.n ? s.pct : 0) +
     '%"></div></div>' +
     '<div class="good">' +
     icon(s.satisfied === s.access ? "CheckCircle" : "TriangleAlert") +
     s.satisfied +
     " of " +
     s.access +
-    " accessible seats matched</div>";
+    ' accessible seats matched</div><button class="link insights" data-page="impact">Explore impact →</button>';
 }
 function person(g) {
   return (
@@ -272,7 +275,10 @@ function render() {
     revision === savedRev ? savedLabel : "Unsaved changes";
   $("opt").disabled = !guests.length;
   $("mode").textContent =
-    "Rose Courtyard · " + wedding.city + " · " + wedding.date +
+    "Rose Courtyard · " +
+    wedding.city +
+    " · " +
+    wedding.date +
     (api ? " · Server solver" : " · Offline solver");
   const change = base !== min || dirty;
   $("alert").hidden = !change;
@@ -310,6 +316,28 @@ function render() {
     map.update(min, chosen, wedding);
     overview();
     $("info").innerHTML = card(tables.find((t) => t.id === chosen));
+  } else if (page === "impact") {
+    $("impact").innerHTML = dashboard({
+      guests,
+      assign,
+      light,
+      last: lastImpact,
+      clock: time(min),
+      esc,
+    });
+    if ($("inspect")) $("inspect").onclick = compare;
+    if ($("printImpact")) $("printImpact").onclick = () => window.print();
+    if ($("seek"))
+      $("seek").oninput = (e) =>
+        document
+          .querySelectorAll(".moveList .reason")
+          .forEach(
+            (row) =>
+              (row.hidden = !row
+                .querySelector("b")
+                .textContent.toLowerCase()
+                .includes(e.target.value.trim().toLowerCase())),
+          );
   } else if (page === "guests") rows();
   else
     $("chart").innerHTML = tables
@@ -317,6 +345,7 @@ function render() {
       .join("");
 }
 function setTime(n) {
+  lastImpact = null;
   min = Math.max(540, Math.min(960, n));
   light = forecast(min);
   revision++;
@@ -394,6 +423,8 @@ function edit(g) {
     };
     if (g) Object.assign(g, guest);
     else guests.push(guest);
+    lastImpact = null;
+    report = "";
     dirty = true;
     revision++;
     $("modal").close();
@@ -492,7 +523,7 @@ $("opt").onclick = async () => {
         changes
           .map(
             ({ id, name }) =>
-              `<div class="reason"><div class="row"><b>${esc(name)}</b><span>${label(assign[id])} → ${label(next[id])}</span></div><p>${esc(result.reasonsByGuestId?.[id]||'Assigned with the current constraints.')}</p></div>`,
+              `<div class="reason"><div class="row"><b>${esc(name)}</b><span>${label(assign[id])} → ${label(next[id])}</span></div><p>${esc(result.reasonsByGuestId?.[id] || "Assigned with the current constraints.")}</p></div>`,
           )
           .join("");
     else proposal += "<p>All current assignments can stay in place.</p>";
@@ -503,6 +534,7 @@ $("opt").onclick = async () => {
     );
     $("cancel").onclick = () => $("modal").close();
     $("apply").onclick = () => {
+      lastImpact = { before: assign, ...result };
       report = proposal;
       if (moves.includes(guests[0]?.id)) chosen = next[guests[0].id];
       assign = next;
@@ -575,7 +607,10 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
-  if (d.page) navigate(d.page);
+  if (d.page) {
+    navigate(d.page);
+    window.scrollTo(0, 0);
+  }
   if (d.control) {
     const top = map.control(d.control);
     $("plan").childNodes[1].textContent = top ? " 2D view " : " 3D view ";
@@ -593,6 +628,7 @@ document.addEventListener("click", (e) => {
 render();
 
 function activate(doc, source) {
+  lastImpact = null;
   wedding = { ...doc };
   guests = doc.guests;
   assign = doc.assignments;
@@ -686,6 +722,8 @@ $("import").onclick = () => {
     $("accept").onclick = () => {
       guests = list;
       assign = {};
+      lastImpact = null;
+      report = "";
       dirty = true;
       report = "";
       revision++;

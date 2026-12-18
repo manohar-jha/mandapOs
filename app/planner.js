@@ -1,5 +1,5 @@
-import {tables, cities, forecast} from '../shared/wedding.js'
-export { cities, forecast as estimate }
+import { tables, cities, forecast } from "../shared/wedding.js";
+export { cities, forecast as estimate };
 export const defaults = {
   coupleNames: "Aarav & Meera",
   city: "Delhi",
@@ -112,7 +112,8 @@ export function validDoc(w) {
     Number.isInteger(w.version) &&
     w.version >= 0 &&
     /^\d{4}-\d\d-\d\d$/.test(w.date) &&
-    Number.isFinite(Date.parse(w.date)) && new Date(w.date).toISOString().slice(0,10)===w.date &&
+    Number.isFinite(Date.parse(w.date)) &&
+    new Date(w.date).toISOString().slice(0, 10) === w.date &&
     Number.isInteger(w.startMin) &&
     w.startMin >= 540 &&
     w.startMin <= 960 &&
