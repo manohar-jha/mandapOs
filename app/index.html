@@ -4,12 +4,21 @@
 <body>
 <header><div class="wrap bar">
 <div class="brand"><svg viewBox="0 0 50 50" width="43" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M25 41Q9 28 25 6Q41 28 25 41ZM24 41Q6 37 7 15Q14 17 18 22M26 41Q44 37 43 15Q36 17 32 22M23 41Q6 43 2 27L10 29M27 41Q44 43 48 27L40 29M12 45H38"/><path d="M25 36Q18 29 25 19Q32 29 25 36" fill="#c98f38" stroke="#c98f38"/></svg>Mandap<span>OS</span></div>
-<nav><button data-page="venue" class="active">@Box Venue</button><button data-page="guests">@Users Guests</button><button data-page="seating">@Armchair Seating plan</button></nav>
+<nav><button data-page="venue" class="active">@Box Venue</button><button data-page="guests">@Users Guests</button><button data-page="seating">@Armchair Seating plan</button><button data-page="impact">@ChartNoAxesColumn Impact</button></nav>
 <div class="actions"><button id="export">@Download Export <span>CSV</span></button><button class="circle" id="help" aria-label="About this demo">@CircleHelp</button></div>
 </div></header>
 <main class="wrap">
-<div class="project"><button id="create">@Plus Create wedding</button><button id="sample">Try sample wedding</button><button id="store">@Save Save</button><button id="open">@FolderOpen Open</button><span id="status" aria-live="polite"></span></div>
+<div class="project"><button id="create">@Plus Create wedding</button><button id="sample">Try sample wedding</button><button id="store">@Save Save</button><button id="open">@FolderOpen Open</button><button id="account" hidden>Sign in</button><span id="status" aria-live="polite"></span></div>
 <section class="headline">
+<svg class="palace" aria-hidden="true" viewBox="0 0 500 150" fill="none" stroke="currentColor" stroke-width="1">
+<defs>
+<g id="arch"><path d="M0 48V19Q0 8 9 8Q15 8 18 1Q21 8 27 8Q36 8 36 19V48M4 48V20Q4 12 11 12L18 6L25 12Q32 12 32 20V48"/><path d="M0 24H5M31 24H36M9 48V25Q9 18 18 14Q27 18 27 25V48"/></g>
+<g id="tower"><path d="M-32 100H32V51H-32ZM-37 51H37L32 46H-32ZM-29 46Q-41 26 -10 15L0 7L10 15Q41 26 29 46M0 -4V9M-9 13H9M-19 46Q-24 26 0 10Q24 26 19 46M-6 46Q-11 26 0 10Q11 26 6 46"/><circle cy="2" r="2"/><use href="#arch" x="-18" y="52"/><path d="M-27 51V100M27 51V100"/></g>
+<g id="wing"><path d="M0 122H155M0 127H155M0 116H155"/><use href="#arch" x="12" y="128"/><use href="#arch" x="53" y="128"/><use href="#arch" x="94" y="128"/><use href="#tower" transform="translate(33 46) scale(.7)"/><use href="#tower" transform="translate(119 67) scale(.49)"/></g>
+</defs>
+<circle cx="250" cy="115" r="110" stroke-dasharray="1 5" stroke-width="6"/><circle cx="250" cy="115" r="101"/><circle cx="250" cy="115" r="97"/>
+<use href="#tower" transform="translate(250 21) scale(1.35)"/><use href="#wing" x="282"/><use href="#wing" transform="translate(218 0) scale(-1 1)"/>
+</svg>
 <div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays <span id="dateLabel">20 Dec 2026</span> <em></em> @MapPin Rose Courtyard, <span id="cityLabel">Delhi</span></div></div>
 <div class="actions"><button id="delay">@Clock3 Delay 90 min</button><button class="primary" id="opt">@Sparkles Optimize seating</button></div>
 </section>
@@ -34,7 +43,7 @@
 <div class="sectionTop"><h2>Guest list</h2><input id="find" placeholder="Search guests or families" aria-label="Search guests or families"><button id="import">@Upload Import CSV</button><button id="add">@Plus Add guest</button></div>
 <div class="scroll"><table><thead><tr><th>Name</th><th>Family</th><th>Light</th><th>Accessible seat</th><th>Table</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section id="seating" hidden><div class="sectionTop"><h2>Seating plan</h2><button id="compare">@History Last optimization</button></div><div id="chart"></div></section>
-<footer><span id="mode"></span><button id="reset">@RotateCcw Reset demo</button></footer>
+<section id="impact" hidden></section><footer><span id="mode"></span><button id="reset">@RotateCcw Reset demo</button></footer>
 </main>
 <dialog id="modal"><div class="modalHeader"><h2 id="mt"></h2><button id="close" aria-label="Close">@X</button></div><div id="content"></div></dialog>
 <div id="notice" role="status" hidden></div>

@@ -69,3 +69,55 @@ test("reject capacity overflow", () => {
   );
   assert.match(preview(header + "\n" + rows.join("\n")).errors[0], /120/);
 });
+
+import { measure } from "../app/impact.js";
+import { sample, tables, forecast } from "../shared/wedding.js";
+import { solve } from "../solver/engine.js";
+test("impact compares both assignments at the delayed start", () => {
+  const guests = sample(),
+    light = forecast(750);
+  const initial = solve({
+    guests,
+    tables,
+    sunMinutesByTable: forecast(660),
+  }).assignments;
+  const next = solve({
+    guests,
+    tables,
+    sunMinutesByTable: light,
+    previousAssignments: initial,
+  });
+  const a = measure(guests, initial, light),
+    b = measure(guests, next.assignments, light);
+  assert.deepEqual(
+    [a.met, b.met, b.total, b.matched, b.seated, next.movedGuestIds.length],
+    [31, 64, 64, 5, 100, 40],
+  );
+  assert.equal(b.groups, 20);
+});
+test("unseated guests are not counted as shaded, matched or together", () => {
+  const d = measure(sample(), {}, forecast(660));
+  assert.deepEqual([d.met, d.matched, d.together, d.seated], [0, 0, 0, 0]);
+});
+
+import { checkedConfig, storageRequest } from "../app/access.js";
+test("reject unsafe storage configuration and omit bearer credentials in local mode", () => {
+  const config = {
+    clientId: "demo",
+    scope: "weddings",
+    storageOrigin: "https://store.example",
+    authorizeUrl: "https://auth.example/login",
+    tokenUrl: "https://auth.example/token",
+  };
+  assert.equal(checkedConfig(config), config);
+  assert.throws(() =>
+    checkedConfig({ ...config, storageOrigin: "http://store.example" }),
+  );
+  assert.throws(() =>
+    checkedConfig({ ...config, storageOrigin: "https://store.example/path" }),
+  );
+  assert.deepEqual(storageRequest("demo"), {
+    url: "/weddings/demo",
+    headers: {},
+  });
+});

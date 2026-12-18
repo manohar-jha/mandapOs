@@ -1,10 +1,6 @@
-import SunCalc from "suncalc";
-import { tables, lit, forecast } from "../shared/wedding.js";
-export const cities = {
-  Delhi: [28.6139, 77.209],
-  Jaipur: [26.9124, 75.7873],
-  Lucknow: [26.8467, 80.9462],
-};
+import { storageRequest } from "./access.js";
+import { tables, cities, forecast } from "../shared/wedding.js";
+export { cities, forecast as estimate };
 export const defaults = {
   coupleNames: "Aarav & Meera",
   city: "Delhi",
@@ -12,21 +8,6 @@ export const defaults = {
   venueId: "courtyard",
   version: 0,
 };
-export function estimate(min, w) {
-  if (w.city === "Delhi" && w.date === defaults.date) return forecast(min, w);
-  const rays = Array.from({ length: 60 }, (_, i) => {
-    const { azimuth: a, altitude: h } = SunCalc.getPosition(
-      new Date(
-        Date.parse(w.date + "T00:00:00+05:30") + (min + i + 0.5) * 60000,
-      ),
-      ...cities[w.city],
-    );
-    return [-Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)];
-  });
-  return Object.fromEntries(
-    tables.map((t) => [t.id, rays.filter((s) => lit(t, s)).length]),
-  );
-}
 export const header =
   "id,name,familyId,sunPreference,needsAccessibleSeat,keepApartFrom";
 export const template =
@@ -133,6 +114,7 @@ export function validDoc(w) {
     w.version >= 0 &&
     /^\d{4}-\d\d-\d\d$/.test(w.date) &&
     Number.isFinite(Date.parse(w.date)) &&
+    new Date(w.date).toISOString().slice(0, 10) === w.date &&
     Number.isInteger(w.startMin) &&
     w.startMin >= 540 &&
     w.startMin <= 960 &&
@@ -151,12 +133,16 @@ export function validDoc(w) {
 export async function remote(id, data) {
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id))
     throw Error("Enter a valid wedding ID.");
-  const res = await fetch("/weddings/" + id, {
+  const target = storageRequest(id);
+  const res = await fetch(target.url, {
+    redirect: "error",
     method: data ? "PUT" : "GET",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...target.headers },
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(10000),
   });
+  if (res.status === 401 || res.status === 403)
+    throw Error("Storage access denied. Sign in again.");
   if (res.status === 409)
     throw Error("A newer version exists. Save a local copy before opening it.");
   if (!res.ok)
