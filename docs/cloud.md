@@ -38,13 +38,22 @@ license credits; `dist/handler.cjs` bundles Powertools and all non-built-in
 imports. `dist/manifest.json` records deterministic SHA-256 checksums. Deploy
 only `dist/`, not source or node_modules. Rebuild after merging either teammate.
 
-Initial baseline: 11/11 tests passed after a clean npm ci (zero audit findings).
-First milestone: 18/18 tests passed. Tests cover byte-identical repeated builds,
-GET and POST from a temporary directory without node_modules, JSON Powertools
-EMF and logger output without guest IDs/names/family names, all cities/date
-changes, actual 2D fallback rendering with a fake canvas, and scoring parity with
-the current app adapter. This is local execution, not evidence of deployed AWS
-behavior or a visual browser inspection.
+Run `npm test` to exercise the compiled app and Lambda without AWS. The
+reproducibility check rebuilds into a temporary directory so concurrent tests
+can keep reading the original dist files. The isolated Lambda check copies
+the handler and HTML into a directory without node_modules.
+
+For a focused offline and integration check after building, run
+`node --test tests/infra.test.js tests/venue.test.js`. The standalone test
+executes the embedded script in jsdom without an HTTP origin. A fetch call
+fails the test. In-memory storage and captured Blob downloads let it check
+save, reopen and actual CSV contents without touching a browser profile.
+A separate canvas test checks 2D fill colors and pin selection across cities.
+
+The storage test matches requests from the real planner client against the SAM
+event paths and methods. An in-memory fixture supplies 404, first save, reopen
+and two competing saves with one 409. This tests client behavior only. The
+fixture cannot establish DynamoDB atomicity, ownership checks or JWT enforcement.
 
 The original demo still gives T07 60 minutes at 11:00 and zero at 12:30. The
 proposal moves Dadi from T07 to T02, moves 40 guests, improves matches 31/64 to
@@ -137,14 +146,16 @@ function logs for seven days. Throttles are best effort, not a spend cap.
 - [x] Powertools JSON logs/EMF contain counts and no fixture identities.
 - [x] Storage condition truth table and least-privilege/JWT route tests.
 - [ ] Person 1 switches to shared forecast/cities and removes outdated labels.
-- [ ] Visual browser check: open dist/index.html directly, verify WebGL orbit,
-  top view, zoom/reset, and force a browser without WebGL to inspect fallback.
-  Automation here could not open file:// because browser policy rejects it.
-- [ ] In offline HTML: delay, optimize, cancel (old seats remain), optimize again,
-  apply (Dadi T02), export CSV, save/reopen a fictional wedding. Repeat with
-  Jaipur/Lucknow and a summer date. Existing review/export code is untouched.
-- [ ] Run `node server.js`, inspect http://127.0.0.1:4173 and repeat review/apply;
-  verify the review's Powertools metrics. Stop the process when done.
+- [x] On loopback, visually check the WebGL shadow change at T07, drag to
+  orbit, toggle the overhead view, zoom and reset.
+- [x] On loopback, cancel the proposal and verify T07, apply a new proposal
+  and verify T02, then trigger the CSV download. Check the emitted EMF values.
+- [x] In the simulated standalone app, verify Cancel, Apply, both CSV states,
+  save, change time and reopen the saved plan with no fetch requests.
+- [x] Exercise the planner client against the local versioned storage fixture.
+- [ ] Device check before presenting if available. Open dist/index.html directly
+  with networking disabled and inspect the scene. On a device without WebGL,
+  check 2D table selection. Local file storage depends on browser permissions.
 - [ ] Person 2 confirms `id`/WEDDINGS_TABLE and tests storage/version/owner handling.
 - [ ] After approved deployment only: GET PlannerUrl is HTML; POST /optimize with
   anonymous fictional fixture returns 200; malformed JSON returns 400. Inspect
@@ -189,11 +200,14 @@ to this stack and are not removed by it. Stop local servers with Ctrl+C.
 
 ## Local verification (18 December 2026)
 
-- Final clean `npm ci`: successful, zero audit findings; `npm test`: 20/20 passed.
+- A clean `npm ci` reported zero audit findings. All 22 tests passed on Node 22.
 - SAM CLI 1.175.0: `sam validate --lint --region ap-south-1` passed and `sam build`
   succeeded. The no-package.json staging message is expected: all dependencies
   are already bundled in dist/ and the isolated-bundle test exercises that case.
 - Loopback server: GET / returned HTML; POST /optimize returned 200 and T07 for
   G001. The temporary server was stopped. No AWS invocation or deployment ran.
-- Browser visual inspection remains pending: the available browser blocked the
-  file:// URL. Fake-DOM fallback tests and asset/bundle checks passed.
+- The loopback browser showed the T07 shadow change. Cancel preserved T07
+  and Apply selected T02. The server emitted 31 and 64 matches and 40 moves.
+- The standalone test checked 100 exported guest rows and Dadi’s change
+  from T07 (Needs review) to T02 (Optimized). Direct file viewing was blocked
+  by browser policy, so device-specific offline rendering remains unverified.

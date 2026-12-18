@@ -1,3 +1,4 @@
+import { JSDOM, VirtualConsole } from "jsdom";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -7,11 +8,15 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { sample, tables, forecast } from "../shared/wedding.js";
 
-test("repeated builds produce identical deployable files and checksum manifest", () => {
+test("repeated builds produce identical deployable files and checksum manifest", t => {
   const files = ["index.html", "handler.cjs", "manifest.json"];
   const before = files.map(f => readFileSync("dist/" + f));
-  execFileSync(process.execPath, ["build.js"]);
-  files.forEach((f, i) => assert.deepEqual(readFileSync("dist/" + f), before[i]));
+  const dir = mkdtempSync(join(tmpdir(), "mandapos-rebuild-"));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  execFileSync(process.execPath, ["build.js"], {
+    env: {...process.env, MANDAPOS_BUILD_DIR: dir},
+  });
+  files.forEach((f, i) => assert.deepEqual(readFileSync(join(dir, f)), before[i]));
   const manifest = JSON.parse(before[2]);
   for (const [file, hash] of Object.entries(manifest.files))
     assert.equal(createHash("sha256").update(readFileSync("dist/" + file)).digest("hex"), hash);
@@ -127,4 +132,108 @@ test("SAM isolates JWT storage routes and table permissions from the public demo
   assert.deepEqual(table.AttributeDefinitions, [{AttributeName: "id", AttributeType: "S"}]);
   assert.equal(table.SSESpecification.SSEEnabled, true);
   for (const name of ["PlannerLogs", "StorageLogs"]) assert.equal(r[name].Properties.RetentionInDays, 7);
+});
+
+test("standalone HTML reviews offline, exports applied seats and restores a browser copy", async t => {
+  const errors = [], requests = [], copies = new Map();
+  const console = new VirtualConsole();
+  console.on("jsdomError", error => errors.push(error.message));
+  const html = readFileSync("dist/index.html", "utf8");
+  // Synthetic document with no HTTP origin or external resource loading.
+  const { window } = new JSDOM(html, { runScripts: "outside-only", virtualConsole: console });
+  t.after(() => window.close());
+  const doc = window.document;
+  const byId = id => doc.getElementById(id);
+  const click = id => byId(id).click();
+  window.fetch = url => {
+    requests.push(url);
+    throw Error("Unexpected network access");
+  };
+  window.ResizeObserver = class { observe() {} };
+  window.HTMLCanvasElement.prototype.getContext = () => null;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () { this.open = false; };
+  Object.defineProperty(window, "localStorage", { value: {
+    setItem(key, value) { copies.set(key, value); this[key] = value; },
+    getItem(key) { return copies.get(key); },
+  }});
+  let csv, filename;
+  window.Blob = Blob;
+  window.URL.createObjectURL = blob => {
+    csv = blob;
+    return "blob:fixture";
+  };
+  window.URL.revokeObjectURL = () => {};
+  window.HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+  window.eval(doc.querySelector("script").textContent);
+  assert.match(byId("mode").textContent, /Offline solver/);
+  assert.ok(byId("scene").classList.contains("flat"));
+  assert.match(byId("info").textContent, /Table 07.*60 min sun.*Dadi Sharma/s);
+  click("delay");
+  click("opt");
+  assert.match(byId("content").textContent, /64 of 64.*40 guests change tables/s);
+  click("cancel");
+  assert.match(byId("info").textContent, /Table 07.*0 min sun.*Dadi Sharma/s);
+  click("export");
+  assert.match(await csv.text(), /"Dadi Sharma".*"Table 07","12:30 PM","0","Needs review"/);
+  click("opt");
+  click("apply");
+  assert.match(byId("info").textContent, /Table 02.*Dadi Sharma/s);
+  click("export");
+  assert.equal(filename, "MandapOS-seating.csv");
+  const rows = (await csv.text()).split("\r\n");
+  assert.equal(rows.length, 101);
+  assert.match(rows[1], /"Dadi Sharma".*"Table 02","12:30 PM","60","Optimized"/);
+  click("store");
+  assert.equal(byId("network"), null);
+  click("local");
+  click("later");
+  assert.equal(byId("clock").textContent, "12:45 PM");
+  click("open");
+  doc.querySelector(".saved").click();
+  assert.equal(byId("clock").textContent, "12:30 PM");
+  assert.match(byId("info").textContent, /Table 02.*Dadi Sharma/s);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(errors, []);
+});
+
+test("planner GET and PUT match SAM storage routes using a local versioned fixture", async t => {
+  const { remote, defaults } = await import("../app/planner.js");
+  const storage = sam.Resources.WeddingStorage.Properties;
+  const routes = Object.values(storage.Events).map(event => event.Properties);
+  const wedding = {
+    ...defaults, id: "fixture-1", startMin: 660, guests: sample(), assignments: {},
+  };
+  // Model only the agreed HTTP responses. No cloud client or backend is loaded.
+  const records = new Map();
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const route = routes.find(r => r.Method === options.method &&
+      r.Path.replace("{id}", wedding.id) === url);
+    assert.ok(route, "Missing storage route for " + options.method + " " + url);
+    calls.push(route.Method);
+    const current = records.get(wedding.id);
+    if (route.Method === "GET")
+      return current ? Response.json(current) : new Response(null, {status: 404});
+    const body = JSON.parse(options.body);
+    assert.equal(body.id, wedding.id);
+    if (body.version !== (current?.version ?? 0))
+      return new Response(null, {status: 409});
+    const version = body.version + 1;
+    records.set(body.id, {...body, version});
+    return Response.json({id: body.id, version});
+  });
+  await assert.rejects(remote(wedding.id), /unavailable/);
+  assert.deepEqual(await remote(wedding.id, wedding), {id: wedding.id, version: 1});
+  const saved = await remote(wedding.id);
+  assert.deepEqual(saved, {...wedding, version: 1});
+  const edits = [750, 780].map(startMin => ({...saved, startMin}));
+  const originalEdits = structuredClone(edits);
+  const results = await Promise.allSettled(edits.map(doc => remote(doc.id, doc)));
+  const winner = results.findIndex(r => r.status === "fulfilled");
+  assert.equal(results.filter(r => r.status === "fulfilled").length, 1);
+  assert.match(results[1 - winner].reason.message, /newer/);
+  assert.deepEqual(await remote(wedding.id), {...edits[winner], version: 2});
+  assert.deepEqual(edits, originalEdits);
+  assert.deepEqual(calls, ["GET", "PUT", "GET", "PUT", "PUT", "GET"]);
 });
