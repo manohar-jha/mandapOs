@@ -1,33 +1,26 @@
 // Small-venue heuristic. Enforce feasibility at each move, then improve by
 // swapping seats until no tested pair can improve the objective.
-export function solve({
-  guests,
-  tables,
-  sunMinutesByTable: light,
-  previousAssignments: old = {},
-}) {
+import { record, validGuests, validReferences } from "./validation.js";
+
+export function solve(input) {
+  const { guests, tables, sunMinutesByTable: light, previousAssignments: old = {} } = input ?? {};
+  let baseline = {};
   const invalid = (message) => ({
-    assignments: {},
+    assignments: baseline,
     movedGuestIds: [],
     warnings: [message],
   });
   if (
-    !Array.isArray(guests) ||
-    guests.length > 120 ||
+    !validGuests(guests) ||
+    !record(light) ||
     !Array.isArray(tables) ||
     !tables.length ||
     tables.length > 12 ||
-    new Set(guests.map((g) => g.id)).size !== guests.length ||
-    new Set(tables.map((t) => t.id)).size !== tables.length ||
-    guests.some(
-      (g) =>
-        !/^G\d{3}$/.test(g.id) ||
-        !["sun", "shade", "any"].includes(g.sunPreference) ||
-        !Array.isArray(g.keepApartFrom) ||
-        g.keepApartFrom.length > 120,
-    ) ||
+    new Set(tables.map((t) => t?.id)).size !== tables.length ||
     tables.some(
       (t) =>
+        !record(t) ||
+        typeof t.id !== "string" ||
         !/^T\d{2}$/.test(t.id) ||
         !Number.isInteger(t.capacity) ||
         t.capacity < 0 ||
@@ -38,9 +31,11 @@ export function solve({
         !Number.isFinite(light[t.id]) ||
         light[t.id] < 0 ||
         light[t.id] > 60,
-    )
+    ) ||
+    !validReferences(old, guests, tables)
   )
     return invalid("Check guest IDs, table capacities and sunlight data.");
+  baseline = { ...old };
   const shortage =
     guests.filter((g) => g.needsAccessibleSeat).length -
     tables.reduce((n, t) => n + t.accessibleSeats, 0);
@@ -134,8 +129,23 @@ export function solve({
   const assignments = Object.fromEntries(
     seats.flatMap((t) => t.group.map((g) => [g.id, t.id])),
   );
+  const reasonsByGuestId = {};
+  for (const g of guests) {
+    const from = old[g.id], to = assignments[g.id];
+    if (from === to) continue;
+    const delta = light[to] - light[from];
+    const notes = [from
+      ? `${from} to ${to}: ${light[from]} to ${light[to]} min of sun (${delta > 0 ? "+" : ""}${delta} min).`
+      : `New seat at ${to} with ${light[to]} min of sun.`];
+    if (g.needsAccessibleSeat) notes.push("Accessible seat reserved.");
+    const apart = guests.filter(p =>
+      g.keepApartFrom.includes(p.id) || p.keepApartFrom.includes(g.id));
+    if (apart.length) notes.push(`Seated apart from ${apart.map(p => p.id).join(", ")}.`);
+    reasonsByGuestId[g.id] = notes.join(" ");
+  }
   return {
     assignments,
+    reasonsByGuestId,
     movedGuestIds: guests
       .filter((g) => old[g.id] && old[g.id] !== assignments[g.id])
       .map((g) => g.id),

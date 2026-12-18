@@ -56,6 +56,8 @@ export async function route(event, storage) {
     return reply(404, { error: "Unknown route" });
   try {
     const payload = parseBody(event);
+    if (!Array.isArray(payload?.guests) || !Array.isArray(payload.tables))
+      return reply(400, { warnings: ["Invalid seating request."] });
     const start = Date.now(),
       result = solve(payload);
     const metrics = new Metrics({
