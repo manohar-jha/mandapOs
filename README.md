@@ -6,7 +6,15 @@ A wedding planner can test a delay before moving anyone. This demo uses one fict
 
 ## Run it
 
-After cloning, run `npm ci` and `npm run build`. Open `dist/index.html` to run the browser-only version. No sign-in, network or AWS account is needed. Changes live in memory. Export a CSV before reloading.
+After cloning, run `npm ci` and `npm run build`. Open `dist/index.html` to run the browser-only version. No sign-in, network or AWS account is needed. Choose **Save → Save in browser**, then **Open** on the same device and browser after a reload. Browser storage is origin-specific and may be unavailable for local files. Use fictional data only. CSV export is a seating report.
+
+## Create a wedding
+
+Choose Create wedding, enter names, date, city and start time, then import the CSV template from Guests. The current preset is Rose Courtyard. Guest IDs use G and three digits. Use sun, shade or any, true or false for accessible seating and pipe-separated IDs for separation. Previewing a file leaves the current plan intact. Confirming replaces the guest list and clears old seats. Save before switching weddings.
+
+Custom estimates use Delhi, Jaipur or Lucknow coordinates and the event date. The current 3D shadows and 2D shading still illustrate Delhi on 20 December 2026. Use the numeric table scores for custom weddings until the venue module supports settings.
+
+The HTTP app can request PUT and GET /weddings/{id}. These depend on the separate backend branch. A conflict preserves local edits. Save in browser before opening another version. No live persistence endpoint has been verified.
 
 For the **AWS open-source demo**, use the local server. Install Node.js 22 or 24, then run these commands from this directory.
 

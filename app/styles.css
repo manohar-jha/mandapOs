@@ -894,3 +894,72 @@ th {
   overflow: auto;
   max-height: 146px;
 }
+.project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.project button {
+  min-height: 34px;
+  font-size: 13px;
+  padding: 0 11px;
+}
+.project button:first-child {
+  color: var(--red);
+}
+#status {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+#preview {
+  white-space: pre-line;
+}
+#preview .scroll {
+  max-height: 30vh;
+}
+#content a {
+  color: var(--red);
+  display: block;
+  margin: 14px 0;
+}
+h1,
+.person,
+.metadata {
+  overflow-wrap: anywhere;
+}
+.metadata {
+  flex-wrap: wrap;
+}
+.project + .headline {
+  margin-top: 16px;
+}
+.saved {
+  width: 100%;
+  margin: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+#feedback {
+  color: var(--red);
+}
+#apart {
+  min-height: 90px;
+}
+@media (max-width: 570px) {
+  .project {
+    gap: 5px;
+  }
+  .project button {
+    font-size: 12px;
+    padding: 0 7px;
+  }
+  .project svg.icon {
+    width: 14px;
+  }
+  .project #status {
+    width: 100%;
+    text-align: right;
+  }
+}
