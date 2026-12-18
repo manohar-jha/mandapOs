@@ -8,8 +8,9 @@
 <div class="actions"><button id="export">@Download Export <span>CSV</span></button><button class="circle" id="help" aria-label="About this demo">@CircleHelp</button></div>
 </div></header>
 <main class="wrap">
+<div class="project"><button id="create">@Plus Create wedding</button><button id="sample">Try sample wedding</button><span id="status"></span></div>
 <section class="headline">
-<div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays 20 Dec 2026 <em></em> @MapPin The Rose Courtyard, Delhi</div></div>
+<div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays <span id="dateLabel">20 Dec 2026</span> <em></em> @MapPin Rose Courtyard, <span id="cityLabel">Delhi</span></div></div>
 <div class="actions"><button id="delay">@Clock3 Delay 90 min</button><button class="primary" id="opt">@Sparkles Optimize seating</button></div>
 </section>
 <div id="alert" hidden></div>
@@ -30,7 +31,7 @@
 </aside>
 </section>
 <section id="guests" class="card sheet" hidden>
-<div class="sectionTop"><h2>Guest list</h2><input id="find" placeholder="Search guests or families" aria-label="Search guests or families"><button id="add">@Plus Add guest</button></div>
+<div class="sectionTop"><h2>Guest list</h2><input id="find" placeholder="Search guests or families" aria-label="Search guests or families"><button id="import">@Upload Import CSV</button><button id="add">@Plus Add guest</button></div>
 <div class="scroll"><table><thead><tr><th>Name</th><th>Family</th><th>Light</th><th>Accessible seat</th><th>Table</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section id="seating" hidden><div class="sectionTop"><h2>Seating plan</h2><button id="compare">@History Last optimization</button></div><div id="chart"></div></section>
 <footer><span id="mode"></span><button id="reset">@RotateCcw Reset demo</button></footer>

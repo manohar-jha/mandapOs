@@ -1,5 +1,8 @@
 import { venue } from "../venue/scene.js";
-import { sample, tables, forecast } from "../shared/wedding.js";
+import {defaults,estimate,preview,template} from './planner.js'
+let wedding={...defaults,id:crypto.randomUUID()}
+const forecast=n=>estimate(n,wedding)
+import { sample, tables } from "../shared/wedding.js";
 import { solve } from "../solver/engine.js";
 import {
   Sun,
@@ -256,9 +259,11 @@ function rows() {
       .join("") || "<tr><td>No guests found</td></tr>";
 }
 function render() {
+$('opt').disabled=!guests.length
+$('mode').textContent=(wedding.city==='Delhi'&&wedding.date===defaults.date?'Rose Courtyard':'Light scores use event settings · Visual shadows show Delhi, 20 Dec 2026')+(api?' · Server solver':' · Offline solver')
   const change = base !== min || dirty;
   $("alert").hidden = !change;
-  const table = assign.G001,
+  const table = assign[guests[0]?.id],
     loss = !dirty && light[table] < forecast(base)[table];
   $("alert").innerHTML =
     icon("Info") +
@@ -289,7 +294,7 @@ function render() {
     $("range").value = min;
     $("range").style.setProperty("--p", ((min - 540) / 420) * 100 + "%");
     $("clock").textContent = time(min);
-    map.update(min, chosen);
+    map.update(min, chosen,wedding);
     overview();
     $("info").innerHTML = card(tables.find((t) => t.id === chosen));
   } else if (page === "guests") rows();
@@ -339,7 +344,7 @@ function details(id) {
 }
 function edit(g) {
   if (!g && guests.length === 120) return notice("All 120 seats are in use.");
-  const id = g?.id || "G" + String(guests.length + 1).padStart(3, "0");
+  const id = g?.id || Array.from({length:121},(_,i)=>'G'+String(i+1).padStart(3,'0')).find(x=>!find(x));
   modal(
     g ? "Edit guest" : "Add guest",
     '<form id="edit"><label>Guest name<input id="name" required maxlength="55" value="' +
@@ -348,7 +353,7 @@ function edit(g) {
       esc(g?.familyId || "") +
       '"></label><label>Light preference<select id="pref"><option value="any">Either</option><option value="sun">Sunlight</option><option value="shade">Shade</option></select></label><label><input type="checkbox" id="accessible" ' +
       (g?.needsAccessibleSeat ? "checked" : "") +
-      '> Needs an accessible seat</label><label>Keep apart from<select id="apart"><option value="">Nobody</option>' +
+      '> Needs an accessible seat</label><label>Keep apart from<select id="apart" multiple size="4">' +
       guests
         .filter((x) => x.id !== id)
         .map((x) => '<option value="' + x.id + '">' + esc(x.name) + "</option>")
@@ -356,7 +361,7 @@ function edit(g) {
       '</select></label><button class="primary">Save guest</button></form>',
   );
   $("pref").value = g?.sunPreference || "any";
-  $("apart").value = g?.keepApartFrom[0] || "";
+  for(const o of $('apart').options)o.selected=g?.keepApartFrom.includes(o.value)??false
   $("edit").onsubmit = (e) => {
     e.preventDefault();
     if (!$("name").value.trim() || !$("family").value.trim()) return;
@@ -366,7 +371,7 @@ function edit(g) {
       familyId: $("family").value.trim(),
       sunPreference: $("pref").value,
       needsAccessibleSeat: $("accessible").checked,
-      keepApartFrom: $("apart").value ? [$("apart").value] : [],
+      keepApartFrom: Array.from($('apart').selectedOptions,o=>o.value),
     };
     if (g) Object.assign(g, guest);
     else guests.push(guest);
@@ -576,3 +581,40 @@ document.addEventListener("click", (e) => {
   if (b.id === "confirmReset") location.reload();
 });
 render();
+
+function activate(doc){
+ wedding={...doc};guests=doc.guests;assign=doc.assignments;min=base=doc.startMin;light=forecast(min)
+ chosen=assign[guests[0]?.id]||tables[0].id
+ dirty=guests.some(g=>!assign[g.id]);report='';revision++
+ $('find').value=''
+ document.querySelector('h1').textContent=doc.coupleNames
+ $('dateLabel').textContent=new Date(doc.date+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})
+ $('cityLabel').textContent=doc.city
+ $('modal').close();navigate(guests.length?'venue':'guests')
+}
+$('create').onclick=()=>{
+ modal('Create wedding','<form id="setup"><label>Couple names<input required maxlength="60" name="couple" placeholder="Riya & Dev"></label><label>Wedding date<input required name="day" type="date" min="2020-01-01" max="2100-12-31" value="2026-12-20"></label><label>City<select name="city"><option>Delhi</option><option>Jaipur</option><option>Lucknow</option></select></label><label>Start time · IST<input required type="time" name="start" min="09:00" max="16:00" step="900" value="11:00"></label><label>Venue<select><option>Rose Courtyard · 120 seats</option></select></label><p>Starts an empty list and replaces the current workspace. Save any changes first.</p><button class="primary">Create wedding</button></form>')
+ $('setup').onsubmit=e=>{
+ e.preventDefault()
+ const f=new FormData(e.target),[h,m]=f.get('start').split(':').map(Number)
+ if(!f.get('couple').trim())return
+ activate({...defaults,id:crypto.randomUUID(),coupleNames:f.get('couple').trim(),date:f.get('day'),city:f.get('city'),startMin:h*60+m,guests:[],assignments:{}})
+ }
+}
+$('sample').onclick=()=>$('reset').click()
+$('import').onclick=()=>{
+ modal('Import guest list','<p>Use fictional data. Import replaces all guests and clears seating after confirmation.</p><a download="guests.csv" href="data:text/csv;charset=utf-8,'+encodeURIComponent(template)+'">Download CSV template</a><label>CSV file<input type="file" id="csv" accept=".csv"></label><div id="preview"></div>')
+ $('csv').onchange=async e=>{
+ const file=e.target.files[0],out=$('preview')
+ out.textContent=''
+ if(!file)return
+ if(file.size>200000)return out.textContent='File exceeds 200 KB.'
+ const result=preview(await file.text())
+ if(e.target.files[0]!==file||!out.isConnected)return
+ const {list,errors}=result
+ if(errors.length)return out.textContent=errors.slice(0,12).join('\n')
+ out.innerHTML='<p>'+list.length+' guests · '+list.filter(g=>g.needsAccessibleSeat).length+' accessible seats</p><div class="scroll">'+list.map(g=>'<div class="person">'+esc(g.id)+' · '+esc(g.name)+' · '+g.sunPreference+'</div>').join('')+'</div><button class="primary" id="accept">Replace list with '+list.length+' guests</button>'
+ $('accept').onclick=()=>{guests=list;assign={};dirty=true;report='';revision++;$('find').value='';$('modal').close();render()}
+ }
+}
+
