@@ -14,14 +14,38 @@ export const buildings = [
   [-10.3, 11, 5.4, 4, 9],
   [10.4, 11, 5.2, 4, 6],
 ];
-export function sun(min) {
-  const date = new Date(Date.UTC(2026, 11, 20, 0, min - 330));
-  const { azimuth: a, altitude: h } = SunCalc.getPosition(
-    date,
-    28.6139,
-    77.209,
-  );
+export const cities = Object.freeze({
+  Delhi: Object.freeze([28.6139, 77.209]),
+  Jaipur: Object.freeze([26.9124, 75.7873]),
+  Lucknow: Object.freeze([26.8467, 80.9462]),
+});
+export const solarDefaults = Object.freeze({
+  city: "Delhi", date: "2026-12-20", venueId: "courtyard",
+});
+// One stable layout; fail explicitly instead of silently selecting another venue.
+export function getVenue(venueId = "courtyard") {
+  if (venueId !== "courtyard") throw new RangeError("Unknown venue: " + venueId);
+  return { tables, buildings };
+}
+export function solarSettings(settings = {}) {
+  const result = { ...solarDefaults, ...settings };
+  if (!Object.hasOwn(cities, result.city)) throw new RangeError("Unknown city");
+  if (typeof result.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(result.date) ||
+      !Number.isFinite(Date.parse(result.date + "T00:00:00Z")) ||
+      new Date(result.date + "T00:00:00Z").toISOString().slice(0, 10) !== result.date)
+    throw new RangeError("Invalid wedding date");
+  getVenue(result.venueId);
+  return result;
+}
+function solarRay(min, settings) {
+  const date = new Date(Date.parse(settings.date + "T00:00:00+05:30") + min * 60000);
+  const { azimuth: a, altitude: h } = SunCalc.getPosition(date, ...cities[settings.city]);
   return [-Math.sin(a) * Math.cos(h), Math.sin(h), Math.cos(a) * Math.cos(h)];
+}
+export function sun(min, settings) {
+  if (!Number.isFinite(min)) throw new RangeError("Invalid IST minutes");
+  return solarRay(min, solarSettings(settings));
 }
 // Intersect a ray from the tabletop toward the sun with each building prism.
 export function lit({ x, z }, [dx, dy, dz]) {
@@ -37,8 +61,12 @@ export function lit({ x, z }, [dx, dy, dz]) {
     );
   });
 }
-export function forecast(min) {
-  const rays = Array.from({ length: 60 }, (_, i) => sun(min + i + 0.5));
+export function forecast(min, settings) {
+  if (!Number.isInteger(min) || min < 0 || min >= 1440)
+    throw new RangeError("Start must be integer IST minutes after midnight");
+  const config = solarSettings(settings);
+  const { tables } = getVenue(config.venueId);
+  const rays = Array.from({ length: 60 }, (_, i) => solarRay(min + i + 0.5, config));
   return Object.fromEntries(
     tables.map((t) => [t.id, rays.filter((s) => lit(t, s)).length]),
   );

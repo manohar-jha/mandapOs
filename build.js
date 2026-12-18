@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import { createHash } from "node:crypto";
+import { isBuiltin } from "node:module";
 import * as icons from "lucide";
 import { build } from "esbuild";
 const dir = "dist";
@@ -87,10 +89,23 @@ fs.writeFileSync(
       "</template></body>",
   ),
 );
-await build({
+const lambda = await build({
   entryPoints: ["solver/handler.js"],
+  target: "node22",
+  metafile: true,
   platform: "node",
   format: "cjs",
   bundle: true,
   outfile: dir + "/handler.cjs",
 });
+
+// Only Node built-ins may remain external: deploy dist/ without node_modules.
+for (const output of Object.values(lambda.metafile.outputs))
+  for (const dependency of output.imports)
+    if (dependency.external && !isBuiltin(dependency.path))
+      throw new Error("Unbundled Lambda dependency: " + dependency.path);
+const sha256 = (file) => createHash("sha256").update(fs.readFileSync(dir + "/" + file)).digest("hex");
+fs.writeFileSync(dir + "/manifest.json", JSON.stringify({
+  runtime: "nodejs22.x",
+  files: Object.fromEntries(["index.html", "handler.cjs"].map((file) => [file, sha256(file)])),
+}, null, 2) + "\n");
