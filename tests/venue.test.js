@@ -63,7 +63,6 @@ test("actual 2D fallback updates shading, table selection and settings without W
   const ctx = { scale(){}, fillRect(){}, fillText(){}, beginPath(){}, arc(){}, stroke(){}, fill(){ fills.push(this.fillStyle); } };
   const canvas = { getContext: kind => kind === "webgl2" ? null : ctx };
   const element = () => ({style: {}, classList: {toggle(){}}, setAttribute(key, value){this[key] = value;}});
-  t.mock.method(globalThis, "setTimeout", () => 0);
   const originalDocument = globalThis.document, originalObserver = globalThis.ResizeObserver;
   globalThis.document = {createElement: tag => tag === "canvas" ? canvas : element()};
   globalThis.ResizeObserver = class {observe(){}};

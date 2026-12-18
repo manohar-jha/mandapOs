@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { isBuiltin } from "node:module";
 import * as icons from "lucide";
 import { build } from "esbuild";
-const dir = "dist";
+const dir = process.env.MANDAPOS_BUILD_DIR || "dist";
 fs.mkdirSync(dir, { recursive: true });
 let css = fs
   .readFileSync("app/styles.css", "utf8")
