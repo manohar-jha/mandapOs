@@ -187,7 +187,7 @@ APIs, functions, table and log groups are gone; review SAM's artifact bucket for
 leftovers before deleting anything shared. Existing OIDC resources are external
 to this stack and are not removed by it. Stop local servers with Ctrl+C.
 
-## Final local evidence and PR notes (18 December 2026)
+## Local verification (18 December 2026)
 
 - Final clean `npm ci`: successful, zero audit findings; `npm test`: 20/20 passed.
 - SAM CLI 1.175.0: `sam validate --lint --region ap-south-1` passed and `sam build`
@@ -197,14 +197,3 @@ to this stack and are not removed by it. Stop local servers with Ctrl+C.
   G001. The temporary server was stopped. No AWS invocation or deployment ran.
 - Browser visual inspection remains pending: the available browser blocked the
   file:// URL. Fake-DOM fallback tests and asset/bundle checks passed.
-- Push was rejected with HTTP 403 for GitHub account `anshu-ai-arch`; no remote
-  branch or PR was created. Local branch is `feature/cloud`. Once repository
-  write access is granted, run `git push -u origin feature/cloud` and open a PR
-  against main; do not push main or force-push.
-
-Suggested PR title: **Share solar settings and add guarded cloud infrastructure**.
-The PR should call out Person 1's forecast/label/strict date-validation handoff
-and Person 2's storage/owner/version handoff above. The shared key `id` and
-WEDDINGS_TABLE mapping require backend confirmation. Until then keep cloud
-storage disabled. Merge the venue interface independently of backend progress,
-then rebuild and run the final checklist after combining teammate PRs.
