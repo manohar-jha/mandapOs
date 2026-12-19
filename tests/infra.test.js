@@ -169,7 +169,7 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   window.eval(doc.querySelector("script").textContent);
   assert.match(byId("mode").textContent, /Offline solver/);
   assert.ok(byId("scene").classList.contains("flat"));
-  assert.match(byId("info").textContent, /Table 07.*60 min sun.*Dadi Sharma/s);
+  assert.match(byId("info").textContent, /Table 07.*60 min sun.*Dadi/s);
   click("delay");
   doc.querySelector('nav [data-page="impact"]').click();
   for (const [mode, moved, together, met] of [
@@ -192,17 +192,19 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   click("opt");
   assert.match(byId("content").textContent, /Balanced.*64 of 64.*37 guests change tables/s);
   click("cancel");
-  assert.match(byId("info").textContent, /Table 07.*0 min sun.*Dadi Sharma/s);
+  assert.match(byId("info").textContent, /Table 07.*0 min sun.*Dadi/s);
   click("export");
-  assert.match(await csv.text(), /"Dadi Sharma".*"Table 07","12:30 PM","0","Needs review"/);
+  assert.match(await csv.text(), /"Dadi".*"Table 07","12:30 PM","0","Needs review"/);
   click("opt");
   click("apply");
-  assert.match(byId("info").textContent, /Table 02.*Dadi Sharma/s);
+  assert.match(byId("info").textContent, /Table 02.*Dadi/s);
   click("export");
   assert.equal(filename, "MandapOS-seating.csv");
   const rows = (await csv.text()).split("\r\n");
   assert.equal(rows.length, 101);
-  assert.match(rows[1], /"Dadi Sharma".*"Table 02","12:30 PM","60","Optimized"/);
+  assert.match(rows[1], /"Dadi","Sharma"/);
+  assert.match(rows[2], /"Dada","Sharma"/);
+  assert.match(rows[1], /"Dadi".*"Table 02","12:30 PM","60","Optimized"/);
   click("store");
   assert.equal(byId("network"), null);
   click("local");
@@ -211,7 +213,7 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   click("open");
   doc.querySelector(".saved").click();
   assert.equal(byId("clock").textContent, "12:30 PM");
-  assert.match(byId("info").textContent, /Table 02.*Dadi Sharma/s);
+  assert.match(byId("info").textContent, /Table 02.*Dadi/s);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
 });

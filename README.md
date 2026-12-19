@@ -8,7 +8,7 @@
 
 ## Try the 90-minute delay
 
-The baraat is late. At 11 AM, Dadi Sharma's table gets a full hour of winter sun. At 12:30 PM, the same table spends the next hour in shade. What can the planner change before guests sit down?
+The baraat is late. At 11 AM, Dadi's table gets a full hour of winter sun. At 12:30 PM, the same table spends the next hour in shade. What can the planner change before guests sit down?
 
 1. Open the [sample wedding](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/) and select **Table 07**. No sign-in is required.
 2. Choose **Delay 90 min**. The forecast changes from 60 minutes of direct sun to zero. Everyone keeps their original seat.
