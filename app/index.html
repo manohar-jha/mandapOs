@@ -28,7 +28,7 @@
 <circle cx="250" cy="115" r="110" stroke-dasharray="1 5" stroke-width="6"/><circle cx="250" cy="115" r="101"/><circle cx="250" cy="115" r="97"/>
 <use href="#tower" transform="translate(250 21) scale(1.35)"/><use href="#wing" x="282"/><use href="#wing" transform="translate(218 0) scale(-1 1)"/>
 </svg>
-<div><div id="status" aria-live="polite"></div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays <span id="dateLabel">20 Dec 2026</span> <em></em> @MapPin Rose Courtyard, <span id="cityLabel">Delhi</span></div></div>
+<div><div class="weddingLine"><div id="status" aria-live="polite"></div><button id="tourStart" aria-haspopup="dialog">@CirclePlay Guided tour</button></div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays <span id="dateLabel">20 Dec 2026</span> <em></em> @MapPin Rose Courtyard, <span id="cityLabel">Delhi</span></div></div>
 <div class="actions"><button id="delay">@Clock3 Delay 90 min</button><button id="rsvp" aria-haspopup="dialog">@UserPlus Last-minute RSVP</button><button class="primary" id="opt">@Sparkles Optimize seating</button></div>
 </section>
 <div id="priorities" role="radiogroup" aria-label="Optimization mode">
@@ -63,5 +63,28 @@
 </main>
 <dialog id="modal" aria-labelledby="mt"><div class="modalHeader"><h2 id="mt"></h2><button id="close" aria-label="Close">@X</button></div><div id="content"></div></dialog>
 <div id="notice" role="status" hidden></div>
+<dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourText">
+  <div class="tourLayout">
+    <section class="tourStage">
+      <div class="row tourTop"><strong>Aarav <i>&amp;</i> Meera</strong><span id="tourClock"></span></div>
+      <div id="tourScene" aria-label="Sample wedding venue">
+        <div class="compass" title="North">@Navigation2 N</div>
+        <div id="tourTag"></div>
+      </div>
+      <div id="tourFocus" hidden></div>
+      <div id="tourCaption" aria-live="polite"></div>
+    </section>
+    <div class="tourGuide">
+      <div class="row"><b id="tourStep"></b><button id="tourSkip">Skip tour @X</button></div>
+      <progress id="tourProgress" aria-label="Tour progress"></progress>
+      <div aria-live="polite" aria-atomic="true"><h2 id="tourTitle"></h2><p id="tourText"></p></div>
+      <div class="tourButtons">
+        <button id="tourRestart" aria-label="Restart tour" title="Restart tour">@RotateCcw</button>
+        <button id="tourBack">Back</button>
+        <button id="tourNext" class="primary" autofocus><span></span> @ArrowRight</button>
+      </div>
+    </div>
+  </div>
+</dialog>
 <script>/*JS*/</script>
 </body></html>

@@ -1,6 +1,7 @@
 import { account, accessConfig, active } from "./access.js";
 import { dashboard, measure } from "./impact.js";
 import { lateFamily, completePlan } from "./rsvp.js";
+import { guidedTour } from "./tour.js";
 let lastImpact = null;
 import { venue } from "../venue/scene.js";
 import {
@@ -521,6 +522,7 @@ async function optimize(arrivals = []) {
   };
   const rev = revision;
   optimizing = true;
+  $("tourStart").disabled = true;
   $("rsvp").disabled = true;
   $("opt").disabled = true;
   try {
@@ -645,6 +647,7 @@ async function optimize(arrivals = []) {
     );
   } finally {
     optimizing = false;
+    $("tourStart").disabled = false;
     $("rsvp").disabled = false;
     $("opt").disabled = !guests.length;
   }
@@ -952,3 +955,4 @@ function storageDialog(save) {
 }
 $("store").onclick = () => storageDialog(true);
 $("open").onclick = () => storageDialog(false);
+guidedTour();

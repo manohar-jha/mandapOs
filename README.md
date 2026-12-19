@@ -6,6 +6,10 @@
 
 [![MandapOS showing Rose Courtyard at 11 AM, four seating priorities and the sunlight forecast for Table 07](docs/venue.jpg)](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/)
 
+## Take the guided tour
+
+Select **Guided tour** beside the wedding status. Explore a table, delay the baraat, choose a seating priority and seat five late arrivals. The final comparison uses the same 12:30 PM forecast for both plans. The tour runs the seating solver locally on a separate sample. Skip, restart or finish without changing your wedding or saving any tour data.
+
 ## Try the 90-minute delay
 
 The baraat is late. At 11 AM, Dadi's table gets a full hour of winter sun. At 12:30 PM, the same table spends the next hour in shade. What can the planner change before guests sit down?
