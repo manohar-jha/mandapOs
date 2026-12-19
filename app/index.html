@@ -73,6 +73,19 @@
 </dialog>
 <dialog id="modal" aria-labelledby="mt"><div class="modalHeader"><h2 id="mt"></h2><button id="close" aria-label="Close">@X</button></div><div id="content"></div></dialog>
 <div id="notice" role="status" hidden></div>
+<dialog id="accountDialog" aria-labelledby="accountHeading">
+  <div class="row"><h2 id="accountHeading">MandapOS account</h2>
+    <button id="accountClose" aria-label="Close account options">@X</button></div>
+  <p>Sign in to save weddings in the cloud. You can plan, export and save in this browser without an account.</p>
+  <div id="accountChoices">
+    <button id="startSignup" hidden>@UserPlus Create account</button>
+    <button id="startLogin" class="primary">@LogIn Sign in</button>
+  </div>
+  <p id="accountHint"></p>
+  <button id="startRecovery" class="link" hidden>Forgot password?</button>
+  <p id="accountMessage" role="status"></p>
+  <button id="stayGuest">Continue as guest</button>
+</dialog>
 <dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourText">
   <div class="tourLayout">
     <section class="tourStage">

@@ -110,6 +110,9 @@ test("reject unsafe storage configuration and omit bearer credentials in local m
     tokenUrl: "https://auth.example/token",
   };
   assert.equal(checkedConfig(config), config);
+  assert.throws(() => checkedConfig({
+    ...config, signupUrl: "https://other.example/signup", recoveryUrl: "https://auth.example/forgotPassword",
+  }), /Invalid account page/);
   assert.throws(() =>
     checkedConfig({ ...config, storageOrigin: "http://store.example" }),
   );

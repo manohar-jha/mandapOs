@@ -911,7 +911,9 @@ function snapshot() {
     assignments: assign,
   };
 }
-account($("account"), notice);
+account($("account"), notice, () => {
+  if ($("modal").open && $("storageAccount")) storageDialog(!!$("local"));
+});
 function storageDialog(save) {
   const localServer = ["localhost", "127.0.0.1", "[::1]"].includes(
     location.hostname,
@@ -963,12 +965,13 @@ function storageDialog(save) {
         : "") +
       (api && !allowStorage
         ? accessConfig
-          ? "<p>Sign in to use private storage.</p>"
+          ? '<button id="storageAccount">' + (accessConfig.signupUrl ? "Sign in or create account" : "Sign in") + ' for cloud storage</button>'
           : "<p>Server storage is not configured. Use a browser copy.</p>"
         : "") +
       '<p id="feedback" role="alert"></p>',
   );
   const fail = $("feedback");
+  if ($("storageAccount")) $("storageAccount").onclick = () => $("account").click();
   function saved(label) {
     savedRev = revision;
     savedLabel = label;

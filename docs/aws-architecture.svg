@@ -37,7 +37,7 @@
 <text x="986" y="221" fill="#655964" font-size="17" font-weight="400">Both functions log here</text>
 <text x="986" y="245" fill="#655964" font-size="17" font-weight="400">Planner emits metrics</text>
 <rect x="332" y="305" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
-<text x="349" y="330" fill="#955a10" font-size="14" font-weight="700">INVITE-ONLY SIGN-IN</text>
+<text x="349" y="330" fill="#955a10" font-size="14" font-weight="700">ACCOUNT SIGN-IN</text>
 <text x="349" y="360" fill="#2f2631" font-size="22" font-weight="700">Amazon Cognito</text>
 <text x="349" y="390" fill="#655964" font-size="17" font-weight="400">Authorization code</text>
 <text x="349" y="414" fill="#655964" font-size="17" font-weight="400">with PKCE</text>

@@ -1,5 +1,5 @@
 // Accept only the public outputs of the two reviewed stacks.
-export function publicConfig({PlannerUrl, StorageUrl, Callback, ClientId, OAuthOrigin, Issuer}) {
+export function publicConfig({PlannerUrl, StorageUrl, Callback, ClientId, OAuthOrigin, Issuer, AccountAccess}) {
   const api = /^https:\/\/[a-z0-9]+\.execute-api\.([a-z0-9-]+)\.amazonaws\.com$/;
   const region = api.exec(StorageUrl)?.[1];
   if (!region || !PlannerUrl?.endsWith("/") || PlannerUrl !== Callback ||
@@ -13,6 +13,10 @@ export function publicConfig({PlannerUrl, StorageUrl, Callback, ClientId, OAuthO
   return {
     clientId: ClientId,
     authorizeUrl: OAuthOrigin + "/oauth2/authorize",
+    ...(AccountAccess === "email-code" ? {
+      signupUrl: OAuthOrigin + "/signup",
+      recoveryUrl: OAuthOrigin + "/forgotPassword",
+    } : {}),
     tokenUrl: OAuthOrigin + "/oauth2/token",
     storageOrigin: StorageUrl,
     scope: "openid mandapos/weddings",

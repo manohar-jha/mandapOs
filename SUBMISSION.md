@@ -8,7 +8,7 @@ In our fictional Delhi wedding, the delayed start leaves 31 of 64 light preferen
 
 Planners can also create a wedding, preview a guest CSV, validate exclusions and keep a browser copy. Custom dates and cities update the rendered sun and light estimates together. The Impact view compares preferences, accessible seating, guest movements and family groups. Planners can inspect individual changes, print the comparison and reopen a locally saved wedding.
 
-The [live planner](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/) runs on API Gateway and AWS Lambda in Mumbai. Cognito handles invite-only sign-in. A separate Lambda checks ownership and saves versioned records to DynamoDB. Powertools publishes solver metrics to CloudWatch. See the [AWS architecture](docs/aws-architecture.svg).
+The [live planner](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/) runs on API Gateway and AWS Lambda in Mumbai. Cognito handles sign-in for private storage. A separate Lambda checks ownership and saves versioned records to DynamoDB. Powertools publishes solver metrics to CloudWatch. See the [AWS architecture](docs/aws-architecture.svg).
 
 The model estimates clear-sky sunlight from building geometry. It does not predict warmth. The solver uses a heuristic and makes no guarantee of a globally optimal plan.
 
