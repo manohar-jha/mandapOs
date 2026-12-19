@@ -1,6 +1,7 @@
 // Small-venue heuristic. Enforce feasibility at each move, then improve by
 // swapping seats until no tested pair can improve the objective.
 import { record, validGuests, validReferences } from "./validation.js";
+import { refine, validMode } from "./groups.js";
 
 export function solve(input) {
   const { guests, tables, sunMinutesByTable: light, previousAssignments: old = {} } = input ?? {};
@@ -36,6 +37,7 @@ export function solve(input) {
   )
     return invalid("Check guest IDs, table capacities and sunlight data.");
   baseline = { ...old };
+  if (!validMode(input.mode)) return invalid("Unknown optimization mode.");
   const shortage =
     guests.filter((g) => g.needsAccessibleSeat).length -
     tables.reduce((n, t) => n + t.accessibleSeats, 0);
@@ -126,8 +128,10 @@ export function solve(input) {
       }
     if (!changed) break;
   }
+  const plan = input.mode !== undefined || Object.keys(old).length
+    ? refine(seats, guests, old, light, input.mode) : seats;
   const assignments = Object.fromEntries(
-    seats.flatMap((t) => t.group.map((g) => [g.id, t.id])),
+    plan.flatMap((t) => t.group.map((g) => [g.id, t.id])),
   );
   const reasonsByGuestId = {};
   for (const g of guests) {
@@ -138,6 +142,11 @@ export function solve(input) {
       ? `${from} to ${to}: ${light[from]} to ${light[to]} min of sun (${delta > 0 ? "+" : ""}${delta} min).`
       : `New seat at ${to} with ${light[to]} min of sun.`];
     if (g.needsAccessibleSeat) notes.push("Accessible seat reserved.");
+    if (g.familyId != null) {
+      const family = guests.filter(p => p.familyId === g.familyId);
+      if (family.length > 1 && family.every(p => assignments[p.id] === to))
+        notes.push(`All ${family.length} family members seated together.`);
+    }
     const apart = guests.filter(p =>
       g.keepApartFrom.includes(p.id) || p.keepApartFrom.includes(g.id));
     if (apart.length) notes.push(`Seated apart from ${apart.map(p => p.id).join(", ")}.`);
