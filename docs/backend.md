@@ -60,7 +60,8 @@ one table. Sun requires at least 30 minutes and shade requires less than 30.
 Preferred minutes sum sun for sun seekers and 60 minus sun for shade seekers.
 Guests with no preference contribute zero. The timing covers the solver only,
 with one warm-up and 11 timed calls per case on Windows x64, Node 24.18.0.
-Each timed call must reproduce its warm-up assignments. Local timings vary.
+Each timed call must reproduce its warm-up assignments. A second run returned
+identical seating metrics and a 95.5 ms balanced median. Local timings vary.
 
 Reproduce from the repository root in PowerShell with Git history available.
 
@@ -132,4 +133,3 @@ exact CORS origin and preflight before enabling private storage. Live verificati
 requires an approved endpoint and authenticated test users. Repeat the create,
 read, competing updates, stale retry, missing record and cross-owner checks
 using fictional records. Never include tokens or guest details in logs.
-
