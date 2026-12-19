@@ -21,193 +21,144 @@ cities, venues and dates throw RangeError. Start time is integer IST minutes
 0–1439; the forecast covers the next 60 minutes, including across midnight.
 `sun` also accepts fractional minutes for midpoint sampling. The renderer shows
 instantaneous light; scores count the following hour, so these are not the same quantity.
+## Cloud release gates
 
-The current `app/planner.js` adapter already produces the same forecast for all
-three cities and remains untouched. Person 1 should replace its duplicate solar
-implementation with `estimate = forecast` (or a delegating function), reuse the
-shared `cities`, and remove the obsolete “Visual shadows show Delhi” message in
-`app/main.js` and README. No UI rewrite is needed. Keep explicit review/apply,
-CSV export and browser storage unchanged. Venue returns shared geometry: treat it
-as read-only, cloning before any future editor mutates it.
-
-## Build evidence
-
-Use Node 22 (tested locally with 22.18.0), `npm ci`, then `npm test`.
-The test script rebuilds first. `dist/index.html` includes JS, CSS, fonts and
-license credits; `dist/handler.cjs` bundles Powertools and all non-built-in
-imports. `dist/manifest.json` records deterministic SHA-256 checksums. Deploy
-only `dist/`, not source or node_modules. Rebuild after merging either teammate.
-
-Run `npm test` to exercise the compiled app and Lambda without AWS. The
-reproducibility check rebuilds into a temporary directory so concurrent tests
-can keep reading the original dist files. The isolated Lambda check copies
-the handler and HTML into a directory without node_modules.
-
-For a focused offline and integration check after building, run
-`node --test tests/infra.test.js tests/venue.test.js`. The standalone test
-executes the embedded script in jsdom without an HTTP origin. A fetch call
-fails the test. In-memory storage and captured Blob downloads let it check
-save, reopen and actual CSV contents without touching a browser profile.
-A separate canvas test checks 2D fill colors and pin selection across cities.
-
-The storage test matches requests from the real planner client against the SAM
-event paths and methods. An in-memory fixture supplies 404, first save, reopen
-and two competing saves with one 409. This tests client behavior only. The
-fixture cannot establish DynamoDB atomicity, ownership checks or JWT enforcement.
-
-The original demo still gives T07 60 minutes at 11:00 and zero at 12:30. The
-proposal moves Dadi from T07 to T02, moves 40 guests, improves matches 31/64 to
-64/64, and preserves all five accessible assignments.
-
-## Storage handoff to Person 2 (enablement blocked)
-
-The proposed table contract is `WEDDINGS_TABLE` with a string partition key `id`
-and no sort key or secondary index. Confirm this in Person 2's PR before enabling
-storage; the current main handler does not implement persistence. No claim of
-GET/PUT persistence or stale-write success is made by this branch.
-
-`WeddingsTable` uses PAY_PER_REQUEST and server-side encryption. Only the separate
-`WeddingStorage` function receives the environment variable and table-scoped
-`dynamodb:GetItem` / `dynamodb:PutItem` permissions. Use conditional PutItem for
-atomic optimistic concurrency; do not add Scan, wildcard resources or UpdateItem
-unless the final backend implementation needs them and the policy is reviewed.
-
-Required backend behavior before setting EnableWeddingStorage=true:
-
-- Handle API Gateway HTTP API v2 `rawPath`, `pathParameters.id`, HTTP method and
-  base64 bodies. GET /weddings/{id} returns the document or 404; PUT accepts the
-  agreed document and returns `{id, version}`. New documents start at version 0,
-  the first successful write returns 1, and a stale conditional write returns 409.
-- Store an internal owner identity derived from validated
-  `requestContext.authorizer.jwt.claims` (issuer plus subject). Never trust owner
-  identity from a body or header. Enforce it on reads and in conditional writes;
-  reject a different user without returning the wedding. Do not expose internal
-  owner attributes in the wedding JSON. JWT authentication alone is not record
-  authorization. Confirm the issuer's access-token/scope policy as part of this
-  handoff; frontend login is not implemented here.
-- Preserve `keepApartFrom` arrays and guest/table IDs, validate input and bound
-  its size, keep POST /optimize backward compatible, and log only counts/status.
-- Run two concurrent writes from the same version: exactly one succeeds and the
-  other gets 409. Test 404, malformed data and cross-user denial with mocked
-  DynamoDB locally, then repeat against an approved deployment.
-
-Storage is a separate conditional HTTP API with a default JWT authorizer. It is
-created only when EnableWeddingStorage=true AND JwtIssuer AND JwtAudience are
-nonempty; otherwise table, function, storage API and its logs/outputs are absent.
-No catch-all public route is defined. The public Planner function has no table
-permissions. The issuer must be an existing trusted HTTPS OIDC provider with an
-appropriate audience. See the [AWS SAM JWT example](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-controlling-access-to-apis-oauth2-authorizer.html).
-
-Person 1's current relative `/weddings/{id}` fetch does not target this separate
-StorageUrl and sends no bearer token. Keep server storage unavailable in the cloud
-demo until Person 1 configures an authenticated storage client (and an exact
-approved CORS origin if cross-origin), or the team agrees a same-origin routing
-change. No permissive CORS is added here. Local loopback persistence remains
-Person 2's responsibility. Browser save and offline optimization still work.
-
-## Validation and deployment procedure
-
-Local commands do not create AWS infrastructure:
+Only fictional data belongs in this demo. The default build has no sign-in settings.
+Node 24.16 and SAM CLI 1.175 passed the local checks below. The target runtime
+is Node 22. No AWS deployment, live identity, metrics or storage is verified.
 
 ```sh
 npm ci
 npm test
-sam validate --lint --region ap-south-1
+sam validate --lint -t template.yaml --region ap-south-1
+sam validate --lint -t infra/identity.yaml --region ap-south-1
 sam build
-node server.js
 ```
 
-SAM CLI can also run through `uvx --from aws-sam-cli sam ...` if it is not
-installed. Set SAM_CLI_TELEMETRY=0 to disable CLI telemetry. The template uses the
-Node.js 22 runtime and `handler.handler` resolves `dist/handler.cjs` as CommonJS
-([Lambda handler documentation](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html)).
-`sam build` stages the already bundled dist directory; run npm test first.
+Build from a clean checkout. Only handler.cjs, index.html and manifest.json belong
+in dist. Compare the staged files in both .aws-sam/build functions against dist.
+The local zip was 531,590 bytes before hosted configuration. The two functions
+share the package. The public role has no table rights or table environment value.
+A scoped esbuild loader packages @aws-sdk/client-dynamodb 3.1194.0 for the
+adapter in main and PR #6. Do not rely on the runtime copy. The independent
+loopback test exercises real SDK serialization with fake credentials and a mock
+service. PR #6's standalone prototype interception targets an external SDK copy.
+Use the isolated test in tests/infra.test.js for the bundle.
 
-Deployment is not authorized by this task. After explicit approval for resources,
-public endpoints, account and region, review the change set and run:
+## Change sets in Mumbai
+
+Get the owner's explicit approval for the account, costs, endpoints, artifact
+bucket, roles and resources before the commands below. Use the approved CLI
+profile in AWS_PROFILE, set AWS_REGION=ap-south-1 and confirm the account
+privately with aws sts get-caller-identity. Do not publish account details.
+Stop if either stack name is already in use by another project. The commands
+use a POSIX shell. SAM's --resolve-s3 may create a managed artifact stack
+and bucket even with --no-execute-changeset.
+
+1. Create a preview of the public service only.
 
 ```sh
-sam deploy --guided --region ap-south-1 --stack-name mandapos-demo
+sam deploy --stack-name mandapos-demo --region ap-south-1 --resolve-s3 \
+  --capabilities CAPABILITY_IAM --no-execute-changeset \
+  --parameter-overrides EnableWeddingStorage=false
 ```
 
-Leave EnableWeddingStorage=false for the demo. Do not enter issuer/audience and
-enable storage until both teammates' handoff requirements above have passed.
-SAM needs CAPABILITY_IAM for function roles. There is no custom domain, NAT
-Gateway, database provisioned capacity, identity pool or provisioned concurrency.
-The template limits HTTP APIs to a 2 request/sec rate with a burst of 5 and retains
-function logs for seven days. Throttles are best effort, not a spend cap.
+Expect one HTTP API and default stage, GET / and POST /optimize, one 512 MB
+Lambda with a 10 s timeout, execution role, two invoke permissions and a
+seven-day log group. For every step review the change set in CloudFormation,
+including replacements, IAM, and deletion risks. Execute only the approved
+set and wait for completion before reading stack outputs. Never repeat the
+public-only step on a storage-enabled stack. It would delete the table.
 
-## Smoke tests and final integration checklist
+2. Verify PlannerUrl in HTTPS and set PLANNER to that exact output including
+the trailing slash. Preview the independent identity stack.
 
-- [x] Clean install baseline, deterministic rebuild and isolated bundled GET/POST.
-- [x] Original Delhi 11:00/12:30 regression, 31→64 matches, five accessible seats.
-- [x] Delhi/Jaipur/Lucknow, changed dates, leap day and midnight rollover.
-- [x] 2D canvas shading and pin selection exercised with a fake DOM/canvas.
-- [x] Powertools JSON logs/EMF contain counts and no fixture identities.
-- [x] Storage condition truth table and least-privilege/JWT route tests.
-- [ ] Person 1 switches to shared forecast/cities and removes outdated labels.
-- [x] On loopback, visually check the WebGL shadow change at T07, drag to
-  orbit, toggle the overhead view, zoom and reset.
-- [x] On loopback, cancel the proposal and verify T07, apply a new proposal
-  and verify T02, then trigger the CSV download. Check the emitted EMF values.
-- [x] In the simulated standalone app, verify Cancel, Apply, both CSV states,
-  save, change time and reopen the saved plan with no fetch requests.
-- [x] Exercise the planner client against the local versioned storage fixture.
-- [ ] Device check before presenting if available. Open dist/index.html directly
-  with networking disabled and inspect the scene. On a device without WebGL,
-  check 2D table selection. Local file storage depends on browser permissions.
-- [ ] Person 2 confirms `id`/WEDDINGS_TABLE and tests storage/version/owner handling.
-- [ ] After approved deployment only: GET PlannerUrl is HTML; POST /optimize with
-  anonymous fictional fixture returns 200; malformed JSON returns 400. Inspect
-  MandapOS EMF and Seating run log counts. Public /weddings/test must be 404.
-- [ ] With approved private storage enabled: missing/invalid token is rejected by
-  the gateway; valid access returns 404 for a missing record, PUT v0 returns v1,
-  GET returns v1, stale PUT v0 returns 409, and another user cannot read or write.
-  Repeat with two concurrent writes, then verify local edits survive conflict.
+```sh
+aws cloudformation deploy --stack-name mandapos-identity --region ap-south-1 \
+  --template-file infra/identity.yaml --parameter-overrides PlannerUrl="$PLANNER" \
+  --no-execute-changeset
+```
 
-## Cost assumptions and cleanup
+Expect a Cognito Lite pool, hosted domain, resource server and public code
+client. Registration is admin-only. Use two approved fictional test accounts,
+without outbound invitations. The account owner handles passwords privately.
+Verify discovery, callback, S256 PKCE, client ID, issuer, expiry and the
+mandapos/weddings access scope with an approved OAuth test client using the
+registered callback. Do not log tokens or paste authorization redirects.
+The [gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-jwt-authorizer.html)
+checks client_id when aud is absent. Require the custom scope so an ID token
+cannot authorize a wedding request. Keep storage off if any check fails.
 
-Prices vary by region/account and free-tier eligibility; do not assume free
-usage. Illustrative US pricing from AWS's published examples, checked 18 Dec
-2026: 10,000 Lambda invocations at 512 MB and 100 ms use 500 GB-seconds, about
-$0.0083 compute plus $0.002 requests before allowances. At $1/million HTTP API
-calls, 10,000 small requests add about $0.01. These figures exclude HTML transfer,
-logs, storage and authentication. See [Lambda pricing](https://aws.amazon.com/lambda/pricing/)
-and [API Gateway pricing](https://aws.amazon.com/api-gateway/pricing/).
+3. After authentication and local owner checks pass, set ISSUER and CLIENT
+from the identity stack Issuer and ClientId outputs. Use this same command
+for every storage-enabled update, including the hosted frontend release.
 
-Five continuously emitted custom metric series at an illustrative $0.30/metric
-month can cost about $1.50/month before allowances, so metrics can exceed demo
-compute costs; hourly proration and region pricing apply. Logs incur ingestion
-and retention charges. Keep low-cardinality service dimensions, never wedding or
-guest IDs. See [CloudWatch pricing](https://aws.amazon.com/cloudwatch/pricing/).
+```sh
+sam deploy --stack-name mandapos-demo --region ap-south-1 --resolve-s3 \
+  --capabilities CAPABILITY_IAM --no-execute-changeset \
+  --parameter-overrides EnableWeddingStorage=true JwtIssuer="$ISSUER" JwtAudience="$CLIENT"
+```
 
-If enabled, DynamoDB bills on-demand requests and stored bytes. A full wedding
-save consumes multiple 1 KB write units; reads are metered in 4 KB units.
-For example, 1,000 saves of a 32 KB item consume 32,000 standard write units,
-not 1,000. Use the selected region's current unit price. See
-[DynamoDB pricing](https://aws.amazon.com/dynamodb/pricing/).
-The large offline HTML is served on every page load; traffic/data transfer and
-public endpoint abuse can dominate costs. Use an approved billing alert and
-remove the demo promptly. No AWS cost has been incurred by local tests.
+Expect a second HTTP API and stage, JWT authorizer, GET/PUT /weddings/{id},
+storage Lambda, invocation permissions, seven-day logs and a separate role
+limited to GetItem and PutItem on the encrypted on-demand table. WEDDINGS_TABLE
+names that table. Its string key is id. The conditional write compares owner
+and version. Only the exact planner origin gets CORS access. Test preflight
+with Authorization and Content-Type and check rejection of another origin.
+Missing or expired tokens and tokens without scope must fail before Lambda.
+Verify the second identity cannot read or overwrite the first identity's
+record. Use a fictional v0 create, GET v1, two concurrent v1 PUTs (200/409),
+then GET v2. The public API must return 404 for /weddings/test.
 
-After the demonstration, export any fictional data that should be kept, then
-review and run `sam delete --stack-name mandapos-demo --region ap-south-1` with
-approval. The demo table/log groups use CloudFormation's default deletion
-behavior; deletion or disabling storage removes those records. Confirm the stack,
-APIs, functions, table and log groups are gone; review SAM's artifact bucket for
-leftovers before deleting anything shared. Existing OIDC resources are external
-to this stack and are not removed by it. Stop local servers with Ctrl+C.
+4. Generate Person 1's public settings from the deployed outputs. Check the
+printed clientId, authorizeUrl, tokenUrl, storageOrigin and scope. Keep the
+generated file outside source control. Build and repeat step 3 with the same
+parameters. Reject unexpected changes to URLs or table identity.
 
-## Local verification (18 December 2026)
+```sh
+node infra/outputs.js
+MANDAPOS_PUBLIC_OUTPUTS=.env.public-outputs.json npm run build
+sam build
+```
 
-- A clean `npm ci` reported zero audit findings. All 22 tests passed on Node 22.
-- SAM CLI 1.175.0: `sam validate --lint --region ap-south-1` passed and `sam build`
-  succeeded. The no-package.json staging message is expected: all dependencies
-  are already bundled in dist/ and the isolated-bundle test exercises that case.
-- Loopback server: GET / returned HTML; POST /optimize returned 200 and T07 for
-  G001. The temporary server was stopped. No AWS invocation or deployment ran.
-- The loopback browser showed the T07 shadow change. Cancel preserved T07
-  and Apply selected T02. The server emitted 31 and 64 matches and 40 moves.
-- The standalone test checked 100 exported guest rows and Dadi’s change
-  from T07 (Needs review) to T02 (Optimized). Direct file viewing was blocked
-  by browser policy, so device-specific offline rendering remains unverified.
+Use a separate clean build for offline use. Running npm test rebuilds dist
+without hosted settings by default. For rollback, redeploy the last known
+good build using the same storage parameters.
+
+## Live acceptance
+
+- Open the planner on desktop and mobile. Verify 3D shadows, camera controls,
+  2D fallback, and the 90-minute delay. T07 goes from 60 to zero sun minutes.
+  POST /optimize should return 200 and move G001 to T02 after review. Check
+  explanations, Impact 31 to 64 matches, five accessible seats, Cancel, Apply
+  and CSV. Malformed JSON should return 400.
+- Check popup sign-in and storage save/reopen, including conflict recovery.
+  Sign-out clears only this page's session. Use separate browser profiles for
+  different identities. Confirm the anonymous fictional demo still works.
+- Inspect CloudWatch for Seating run and MandapOS metrics SolveTime, GuestsMoved,
+  UnresolvedPlans, MatchedBefore and MatchedAfter. Verify the service dimension
+  and absence of names, IDs, bodies, credentials and tokens. Do not enable
+  request-body logging. Record only counts, time and pass/fail.
+
+## Cost and removal
+
+Illustrative 24-hour Mumbai demo before allowances, in USD. For 10,000 small
+requests at 100 ms and 512 MB, Lambda compute and requests cost about $0.0103
+and HTTP API about $0.0105. Five continuously emitted metrics cost about $0.05
+for a day and 20 MB logs about $0.0134. A thousand 32 KB writes and a thousand
+strong reads cost about $0.024. A thousand page loads transfer about 0.76 GB.
+Budget under $1 at this usage with two direct Cognito users and small artifacts.
+Transfer, retention, regional rates and account usage affect billing. Throttling
+is best effort. Public traffic has no fixed cost ceiling. Use a billing alert
+and check usage. See [Lambda](https://aws.amazon.com/lambda/pricing/),
+[HTTP API](https://aws.amazon.com/api-gateway/pricing/),
+[CloudWatch](https://aws.amazon.com/cloudwatch/pricing/),
+[DynamoDB](https://aws.amazon.com/dynamodb/pricing/on-demand/) and
+[Cognito](https://aws.amazon.com/cognito/pricing/).
+
+After the demo get deletion approval and export needed fictional records.
+Run sam delete --stack-name mandapos-demo --region ap-south-1 followed by
+aws cloudformation delete-stack --stack-name mandapos-identity --region ap-south-1.
+Wait for deletion and verify both APIs, functions, roles, table, logs, domain
+and pool are gone. Inspect versioned SAM artifacts and remove only this demo's
+objects with approval. Preserve shared buckets. No automatic expiry is set.

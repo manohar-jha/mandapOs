@@ -2,7 +2,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, copyFileSync, readFileSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, copyFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -125,7 +125,7 @@ test("SAM isolates JWT storage routes and table permissions from the public demo
   }
   const auth = r.StorageApi.Properties.Auth;
   assert.equal(auth.DefaultAuthorizer, "WeddingJwt");
-  assert.deepEqual(auth.Authorizers.WeddingJwt, {IdentitySource: "$request.header.Authorization", JwtConfiguration: {issuer: {Ref: "JwtIssuer"}, audience: [{Ref: "JwtAudience"}]}});
+  assert.deepEqual(auth.Authorizers.WeddingJwt, {IdentitySource: "$request.header.Authorization", AuthorizationScopes: ["mandapos/weddings"], JwtConfiguration: {issuer: {Ref: "JwtIssuer"}, audience: [{Ref: "JwtAudience"}]}});
   const table = r.WeddingsTable.Properties;
   assert.equal(table.BillingMode, "PAY_PER_REQUEST");
   assert.deepEqual(table.KeySchema, [{AttributeName: "id", KeyType: "HASH"}]);
@@ -236,4 +236,132 @@ test("planner GET and PUT match SAM storage routes using a local versioned fixtu
   assert.deepEqual(await remote(wedding.id), {...edits[winner], version: 2});
   assert.deepEqual(edits, originalEdits);
   assert.deepEqual(calls, ["GET", "PUT", "GET", "PUT", "PUT", "GET"]);
+});
+
+test("isolated bundle signs SDK requests only to a loopback DynamoDB fixture", t => {
+  const dir = mkdtempSync(join(tmpdir(), "mandapos-sdk-"));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  copyFileSync("dist/handler.cjs", join(dir,"handler.cjs"));
+  const program = `
+    const assert = require("node:assert/strict");
+    const http = require("node:http");
+    const {handler} = require("./handler.cjs");
+    const draft = {id:"fixture", coupleNames:"Alice & Bob", city:"Delhi", date:"2026-12-20",
+      startMin:660, venueId:"courtyard", guests:[], assignments:{}, version:0};
+    let item;
+    const db = http.createServer(async (req,res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const data = JSON.parse(body);
+      assert.equal(data.TableName,"fixture-table");
+      assert.match(req.headers.authorization,/^AWS4-HMAC-SHA256/);
+      if (req.headers["x-amz-target"].endsWith(".GetItem")) {
+        assert.equal(data.ConsistentRead,true);
+        return res.end(JSON.stringify({Item:item}));
+      }
+      const vals = data.ExpressionAttributeValues;
+      if (item && (!vals || vals[":owner"].S !== item.owner.S || vals[":expected"].N !== item.version.N)) {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({__type:"ConditionalCheckFailedException"}));
+      }
+      assert.equal(data.ConditionExpression,item ? "#owner = :owner AND #version = :expected" : "attribute_not_exists(id)");
+      item = data.Item;
+      res.end("{}");
+    });
+    db.listen(0,"127.0.0.1",async () => {
+      try {
+        process.env.AWS_ENDPOINT_URL_DYNAMODB = "http://127.0.0.1:"+db.address().port;
+        const call = async (sub,version) => (await handler({rawPath:"/weddings/fixture",
+          requestContext:{http:{method:version == null ? "GET":"PUT"},
+          authorizer:{jwt:{claims:{iss:"https://issuer.example",sub}}}},
+          body:JSON.stringify({...draft,version})})).statusCode;
+        assert.equal(await call(null),401);
+        assert.equal(await call("a",0),200);
+        assert.equal(await call("a"),200);
+        assert.equal(await call("b"),404);
+        assert.equal(await call("b",1),409);
+        assert.equal(await call("a",1),200);
+        assert.equal(await call("a",1),409);
+      } finally { db.close(); }
+    });
+  `;
+  const out = execFileSync(process.execPath, ["-e",program], {cwd:dir, timeout:15000, encoding:"utf8",
+    env:{SystemRoot:process.env.SystemRoot, HOME:dir, USERPROFILE:dir, AWS_REGION:"ap-south-1",
+      AWS_EC2_METADATA_DISABLED:"true", WEDDINGS_TABLE:"fixture-table",
+      AWS_ACCESS_KEY_ID:"fixture", AWS_SECRET_ACCESS_KEY:"fixture"}});
+  assert.equal(out.trim(),"");
+});
+
+import { publicConfig } from "../infra/config.js";
+
+test("private API scopes, CORS and Cognito code client agree", () => {
+  const api = sam.Resources.StorageApi.Properties;
+  assert.deepEqual(api.CorsConfiguration.AllowOrigins, [
+    {"Fn::Sub":"https://${PlannerApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"},
+  ]);
+  assert.deepEqual(api.CorsConfiguration.AllowMethods, ["GET","PUT","OPTIONS"]);
+  assert.deepEqual(api.CorsConfiguration.AllowHeaders, ["Authorization","Content-Type"]);
+  const id = parse(readFileSync("infra/identity.yaml","utf8"), {customTags:tags}).Resources;
+  const client = id.BrowserClient.Properties;
+  assert.equal(id.Pool.Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly,true);
+  assert.equal(client.GenerateSecret,false);
+  assert.deepEqual(client.CallbackURLs,[{Ref:"PlannerUrl"}]);
+  assert.deepEqual(client.AllowedOAuthFlows,["code"]);
+  const scope = id.Weddings.Properties.Identifier + "/" + id.Weddings.Properties.Scopes[0].ScopeName;
+  assert.deepEqual(api.Auth.Authorizers.WeddingJwt.AuthorizationScopes,[scope]);
+  assert.deepEqual(client.AllowedOAuthScopes,["openid",scope]);
+});
+
+test("hosted build includes only validated public settings, leaving offline build unchanged", t => {
+  const dir = mkdtempSync(join(tmpdir(),"mandapos-hosted-"));
+  t.after(() => rmSync(dir,{recursive:true,force:true}));
+  const fixture = {
+    ClientId:"fictionalclient123", PlannerUrl:"https://demo.execute-api.ap-south-1.amazonaws.com/",
+    StorageUrl:"https://private.execute-api.ap-south-1.amazonaws.com",
+    OAuthOrigin:"https://mandapos-000000000000-ap-south-1.auth.ap-south-1.amazoncognito.com",
+    Issuer:"https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_demo",
+    Unrelated:"never-include-this-setting",
+  };
+  fixture.Callback = fixture.PlannerUrl;
+  for (const bad of [{Callback:"https://evil.example/"},{ClientId:"x?y"},{StorageUrl:fixture.StorageUrl+"/path"},
+    {OAuthOrigin:"https://evil.example"},{Issuer:"https://evil.example"}])
+    assert.throws(()=>publicConfig({...fixture,...bad}));
+  const settings = join(dir,"settings.json");
+
+  writeFileSync(settings,JSON.stringify(fixture));
+  execFileSync(process.execPath,["build.js"],{env:{...process.env, MANDAPOS_BUILD_DIR:dir, MANDAPOS_PUBLIC_OUTPUTS:settings}});
+  const html = readFileSync(join(dir,"index.html"),"utf8");
+  for (const value of Object.values(publicConfig(fixture))) assert.ok(html.includes(value));
+  assert.ok(!html.includes(fixture.Unrelated));
+  assert.ok(!readFileSync("dist/index.html","utf8").includes(fixture.ClientId));
+});
+
+test("stack handoff checks issuer and audience and exports public fields only", t => {
+  const dir = mkdtempSync(join(tmpdir(),"mandapos-handoff-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const code = `
+    import cp from "node:child_process";
+    import {syncBuiltinESMExports} from "node:module";
+    const Callback = "https://demo.execute-api.ap-south-1.amazonaws.com/";
+    const Issuer = "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_demo";
+    cp.execFileSync = (command,args) => {
+      if (command !== "aws" || args[1] !== "describe-stacks") throw Error("Unexpected command");
+      const fields = args.includes("mandapos-demo")
+        ? {PlannerUrl:Callback,StorageUrl:"https://private.execute-api.ap-south-1.amazonaws.com"}
+        : {Issuer,Callback,ClientId:"abc123",OAuthOrigin:"https://mandapos-000000000000-ap-south-1.auth.ap-south-1.amazoncognito.com"};
+      return JSON.stringify([{StackStatus:"CREATE_COMPLETE",
+        Outputs:Object.entries({...fields,Extra:"not-for-export"}).map(([OutputKey,OutputValue])=>({OutputKey,OutputValue})),
+        Parameters:Object.entries({EnableWeddingStorage:"true",JwtIssuer:Issuer,JwtAudience:process.argv[1]})
+          .map(([ParameterKey,ParameterValue])=>({ParameterKey,ParameterValue}))}]);
+    };
+    syncBuiltinESMExports();
+    await import("${new URL('../infra/outputs.js',import.meta.url).href}");
+  `;
+  const run = audience => execFileSync(process.execPath,["--input-type=module","-e",code,audience],
+    {cwd:dir,encoding:"utf8",stdio:"pipe"});
+  assert.throws(()=>run("wrong"), /gateway parameters/);
+  const printed = JSON.parse(run("abc123"));
+  const saved = JSON.parse(readFileSync(join(dir,".env.public-outputs.json"),"utf8"));
+  assert.equal(saved.Extra,undefined);
+  assert.deepEqual(printed,publicConfig(saved));
 });

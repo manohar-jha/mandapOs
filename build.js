@@ -1,3 +1,4 @@
+import { publicConfig } from "./infra/config.js";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { isBuiltin } from "node:module";
@@ -34,10 +35,24 @@ for (const [name, path, weight, style] of [
     fs.readFileSync("node_modules/" + path + ".woff2", "base64") +
     ') format("woff2")}';
 }
+const settings = process.env.MANDAPOS_PUBLIC_OUTPUTS;
+const config = settings && publicConfig(JSON.parse(fs.readFileSync(settings, "utf8").replace(/^\uFEFF/, "")));
+const accessPlugin = {
+  name: "public-access-config",
+  setup(builder) {
+    builder.onLoad({filter: /[\\/]app[\\/]access\.js$/}, ({path}) => {
+      const source = fs.readFileSync(path,"utf8");
+      const marker = "export const accessConfig = null;";
+      if (!source.includes(marker)) throw Error("Review the planner access config interface.");
+      return {contents:source.replace(marker, "export const accessConfig = " + JSON.stringify(config) + ";")};
+    });
+  },
+};
 const js = (
   await build({
     entryPoints: ["app/main.js"],
     bundle: true,
+    plugins: config ? [accessPlugin] : [],
     minify: true,
     write: false,
     legalComments: "inline",
@@ -91,6 +106,23 @@ fs.writeFileSync(
 );
 const lambda = await build({
   entryPoints: ["solver/handler.js"],
+  // Both main and the proposed backend branch defer loading the runtime SDK.
+  // Replace just that loader in the bundle, keeping the source adapter intact.
+  plugins: [{
+    name: "bundle-dynamodb",
+    setup(builder) {
+      builder.onResolve({filter: /^node:module$/}, ({importer}) => {
+        if (importer === fs.realpathSync("solver/dynamo.js"))
+          return {path: "sdk-loader", namespace: "mandapos"};
+      });
+      builder.onLoad({filter: /^sdk-loader$/, namespace: "mandapos"}, () => ({
+        resolveDir: process.cwd(),
+        contents: 'export const createRequire = () => name => {' +
+          'if (name !== "@aws-sdk/client-dynamodb") throw Error("Unexpected adapter dependency");' +
+          'return require("@aws-sdk/client-dynamodb"); };',
+      }));
+    },
+  }],
   target: "node22",
   metafile: true,
   platform: "node",
@@ -98,6 +130,9 @@ const lambda = await build({
   bundle: true,
   outfile: dir + "/handler.cjs",
 });
+
+if (!Object.keys(lambda.metafile.inputs).some(p => p.includes("@aws-sdk/client-dynamodb/")))
+  throw Error("Missing packaged DynamoDB SDK");
 
 // Only Node built-ins may remain external: deploy dist/ without node_modules.
 for (const output of Object.values(lambda.metafile.outputs))

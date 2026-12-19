@@ -15,6 +15,7 @@
   "dependencies": {
     "@aws-lambda-powertools/logger": "^2.37.0",
     "@aws-lambda-powertools/metrics": "^2.37.0",
+    "@aws-sdk/client-dynamodb": "3.1194.0",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/cormorant-garamond": "^5.3.1",
     "esbuild": "^0.28.2",

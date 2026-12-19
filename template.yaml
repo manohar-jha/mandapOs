@@ -6,7 +6,7 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
-    Description: Enable only after Person 2 implements version checks and per-user authorization
+    Description: Enable only after verifying the identity stack and owner isolation
   JwtIssuer:
     Type: String
     Default: ''
@@ -74,10 +74,17 @@ Resources:
       DefaultRouteSettings:
         ThrottlingBurstLimit: 5
         ThrottlingRateLimit: 2
+      CorsConfiguration:
+        AllowOrigins:
+          - !Sub 'https://${PlannerApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}'
+        AllowHeaders: [Authorization, Content-Type]
+        AllowMethods: [GET, PUT, OPTIONS]
+        MaxAge: 300
       Auth:
         DefaultAuthorizer: WeddingJwt
         Authorizers:
           WeddingJwt:
+            AuthorizationScopes: [mandapos/weddings]
             IdentitySource: '$request.header.Authorization'
             JwtConfiguration:
               issuer: !Ref JwtIssuer
