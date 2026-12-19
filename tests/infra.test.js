@@ -328,6 +328,7 @@ test("private API scopes, CORS and Cognito code client agree", () => {
   const id = parse(readFileSync("infra/identity.yaml","utf8"), {customTags:tags}).Resources;
   const client = id.BrowserClient.Properties;
   assert.equal(id.Pool.Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly,false);
+  assert.equal(id.Pool.Properties.Schema.find(a => a.Name === "email")?.Required, true);
   assert.deepEqual(id.Pool.Properties.AutoVerifiedAttributes, ["email"]);
   assert.deepEqual(id.Pool.Properties.AccountRecoverySetting.RecoveryMechanisms,
     [{Name: "verified_email", Priority: 1}]);
