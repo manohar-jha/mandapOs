@@ -50,6 +50,10 @@ test("offline RSVP previews in all modes, cancels safely and separates new seats
   const el = selector => doc.querySelector(selector);
   window.eval(el("script").textContent);
   const initial = el("#stats").textContent;
+  assert.equal(el("#vacancies").textContent, "20 free");
+  el("#tablePeek").click();
+  assert.ok(el("#modal").open);
+  el("#close").click();
   const modes = doc.querySelectorAll("#priorities input");
   assert.equal(modes.length, 4);
   for (const mode of modes) {
@@ -65,7 +69,13 @@ test("offline RSVP previews in all modes, cancels safely and separates new seats
   el("#rsvp").click();
   el("#apply").click();
   assert.match(el("#stats").textContent, /105/);
+  assert.equal(el("#vacancies").textContent, "15 free");
+  el("nav [data-page=guests]").click();
+  el("#find").value = "Iyer";
+  el("#find").oninput();
+  assert.equal(el("#matches").textContent, "5 of 105");
   el("nav [data-page=impact]").click();
+  assert.equal(el("nav [aria-current]").dataset.page, "impact");
   const impact = el("#impact").textContent.replace(/\s+/g, " ");
   assert.match(impact, /100 stay · 5 newly seated/);
   assert.match(impact, /6 \/ 6/);
