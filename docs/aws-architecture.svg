@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="696" viewBox="0 0 1280 696" role="img" aria-labelledby="title desc">
+<title id="title">MandapOS on AWS in Mumbai</title>
+<desc id="desc">The browser uses a public HTTP API for the planner and seating optimizer. Cognito handles sign-in. A separate JWT-protected HTTP API calls the storage Lambda, which alone can read and write DynamoDB. Both functions log to CloudWatch.</desc>
+<defs><marker id="a0" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#811f3d"/></marker><marker id="a1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#126356"/></marker><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#955a10"/></marker><marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#655964"/></marker></defs>
+<rect width="1280" height="696" fill="#fcf8f2" rx="22"/>
+<g font-family="Arial, sans-serif">
+<text x="32" y="51" fill="#811f3d" font-size="34" font-weight="700">MandapOS</text>
+<text x="243" y="51" fill="#2f2631" font-size="30" font-weight="700">AWS architecture</text>
+<text x="952" y="48" fill="#655964" font-size="19" font-weight="700">MUMBAI   /   ap-south-1</text>
+<rect x="306" y="83" width="943" height="550" rx="20" fill="#f4ede6" stroke="#ded1c4" stroke-width="1.5"/>
+<text x="332" y="116" fill="#655964" font-size="15" font-weight="700">AWS CLOUD</text>
+<text x="910" y="116" fill="#655964" font-size="17" font-weight="400">AWS SAM  +  CloudFormation</text>
+<rect x="30" y="136" width="221" height="468" rx="15" fill="#432033" stroke="none" stroke-width="1.5"/>
+<text x="52" y="174" fill="#f6cc89" font-size="15" font-weight="700">BROWSER</text>
+<text x="52" y="212" fill="#fff" font-size="26" font-weight="700">Wedding</text>
+<text x="52" y="243" fill="#fff" font-size="26" font-weight="700">planner</text>
+<text x="52" y="290" fill="#fcefdc" font-size="18" font-weight="400">3D venue or 2D map</text>
+<text x="52" y="319" fill="#fcefdc" font-size="18" font-weight="400">Sunlight forecast</text>
+<text x="52" y="348" fill="#fcefdc" font-size="18" font-weight="400">Review and apply</text>
+<text x="52" y="417" fill="#f6cc89" font-size="15" font-weight="700">PRIVATE SAVES</text>
+<text x="52" y="453" fill="white" font-size="21" font-weight="700">Sign in first</text>
+<text x="52" y="496" fill="#fcefdc" font-size="17" font-weight="400">Access token held</text>
+<text x="52" y="521" fill="#fcefdc" font-size="17" font-weight="400">in memory</text>
+<rect x="332" y="136" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="349" y="161" fill="#811f3d" font-size="14" font-weight="700">PUBLIC HTTP API</text>
+<text x="349" y="191" fill="#2f2631" font-size="22" font-weight="700">API Gateway</text>
+<text x="349" y="221" fill="#655964" font-size="17" font-weight="400">GET /</text>
+<text x="349" y="245" fill="#655964" font-size="17" font-weight="400">POST /optimize</text>
+<rect x="649" y="136" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="666" y="161" fill="#811f3d" font-size="14" font-weight="700">AWS LAMBDA</text>
+<text x="666" y="191" fill="#2f2631" font-size="22" font-weight="700">Planner</text>
+<text x="666" y="221" fill="#655964" font-size="17" font-weight="400">Serve HTML and solve</text>
+<text x="666" y="245" fill="#655964" font-size="17" font-weight="400">No table permissions</text>
+<rect x="969" y="136" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="986" y="161" fill="#655964" font-size="14" font-weight="700">OBSERVABILITY</text>
+<text x="986" y="191" fill="#2f2631" font-size="22" font-weight="700">CloudWatch</text>
+<text x="986" y="221" fill="#655964" font-size="17" font-weight="400">Both functions log here</text>
+<text x="986" y="245" fill="#655964" font-size="17" font-weight="400">Planner emits metrics</text>
+<rect x="332" y="305" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="349" y="330" fill="#955a10" font-size="14" font-weight="700">INVITE-ONLY SIGN-IN</text>
+<text x="349" y="360" fill="#2f2631" font-size="22" font-weight="700">Amazon Cognito</text>
+<text x="349" y="390" fill="#655964" font-size="17" font-weight="400">Authorization code</text>
+<text x="349" y="414" fill="#655964" font-size="17" font-weight="400">with PKCE</text>
+<text x="653" y="349" fill="#126356" font-size="21" font-weight="700">Access to private records</text>
+<text x="653" y="381" fill="#655964" font-size="18" font-weight="400">The gateway checks the token issuer, client ID</text>
+<text x="653" y="408" fill="#655964" font-size="18" font-weight="400">and mandapos/weddings scope.</text>
+<rect x="332" y="475" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="349" y="500" fill="#126356" font-size="14" font-weight="700">PRIVATE HTTP API</text>
+<text x="349" y="530" fill="#2f2631" font-size="22" font-weight="700">API Gateway</text>
+<text x="349" y="560" fill="#655964" font-size="17" font-weight="400">GET /weddings/{id}</text>
+<text x="349" y="584" fill="#655964" font-size="17" font-weight="400">PUT /weddings/{id}</text>
+<rect x="649" y="475" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="666" y="500" fill="#126356" font-size="14" font-weight="700">AWS LAMBDA</text>
+<text x="666" y="530" fill="#2f2631" font-size="22" font-weight="700">Wedding storage</text>
+<text x="666" y="560" fill="#655964" font-size="17" font-weight="400">Check record owner</text>
+<text x="666" y="584" fill="#655964" font-size="17" font-weight="400">Reject stale versions</text>
+<rect x="969" y="475" width="254" height="129" rx="15" fill="#ffffff" stroke="#e1d7d0" stroke-width="1.5"/>
+<text x="986" y="500" fill="#126356" font-size="14" font-weight="700">ENCRYPTED TABLE</text>
+<text x="986" y="530" fill="#2f2631" font-size="22" font-weight="700">DynamoDB</text>
+<text x="986" y="560" fill="#655964" font-size="17" font-weight="400">On-demand capacity</text>
+<text x="986" y="584" fill="#655964" font-size="17" font-weight="400">GetItem and PutItem</text>
+<path d="M251 200H330" fill="none" stroke="#811f3d" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M586 200H647" fill="none" stroke="#811f3d" stroke-width="2.3"  marker-end="url(#a0)"/>
+<path d="M903 200H967" fill="none" stroke="#655964" stroke-width="2.3" stroke-dasharray="6 5" marker-end="url(#a3)"/>
+<path d="M251 370H330" fill="none" stroke="#955a10" stroke-width="2.3"  marker-end="url(#a2)"/>
+<path d="M251 541H330" fill="none" stroke="#126356" stroke-width="2.3"  marker-end="url(#a1)"/>
+<path d="M586 541H647" fill="none" stroke="#126356" stroke-width="2.3"  marker-end="url(#a1)"/>
+<path d="M903 541H967" fill="none" stroke="#126356" stroke-width="2.3"  marker-end="url(#a1)"/>
+<path d="M866 475V448H1120V267" fill="none" stroke="#655964" stroke-width="2.3" stroke-dasharray="6 5" marker-end="url(#a3)"/>
+<text x="32" y="673" fill="#811f3d" font-size="19" font-weight="700">Offline</text>
+<text x="110" y="673" fill="#655964" font-size="18" font-weight="400">The standalone HTML runs the solver in the browser. The local Node.js server uses SQLite for saves.</text>
+</g></svg>

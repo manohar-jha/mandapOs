@@ -1,4 +1,4 @@
-# MandapOS backend handoff
+# Seating solver and storage API
 
 ## Choosing a seating proposal
 
@@ -48,7 +48,7 @@ seats meet 31 of 64 light requests. Every proposal below seats 100, matches
 | maximumComfort | 64 | 5 | 52 | 3828 | 127.6 | 198.6 |
 | familyFirst | 62 | 20 | 65 | 3642 | 114.0 | 136.6 |
 
-**Use balanced for a general-purpose mode selector.** It saves three moves
+**Balanced is the default in the planner.** It saves three moves
 and reunites two additional families versus the original, at a cost of 30
 preferred minutes across 64 guests. Minimum disruption reaches the lower
 bound for this fixture if all preferences must match. Each of the 33 mismatched
@@ -115,21 +115,6 @@ Missing claims return 401 when storage is configured. The public function
 without the table returns 404. Reads are consistent. Creates require a missing
 key. Updates require both matching owner and version in one conditional write.
 
-The current build loads the runtime DynamoDB SDK only in the storage function.
-The following standalone check uses SDK 3.1194.0 and intercepts command dispatch
-inside the test process. It checks the source and bundled handlers without
-credentials or AWS network calls. Run after building in a fresh PowerShell session.
+The build bundles @aws-sdk/client-dynamodb 3.1194.0. Run npm test for the isolated storage test in [tests/infra.test.js](../tests/infra.test.js). It sends signed requests to a local fixture with synthetic credentials. The older solver/check-sdk.js script intercepts an external SDK and cannot isolate the bundled client. Avoid running it against the current build.
 
-```powershell
-$sdk = Join-Path $env:TEMP ([guid]::NewGuid())
-npm install --prefix $sdk --ignore-scripts --no-save --no-package-lock @aws-sdk/client-dynamodb@3.1194.0
-$env:NODE_PATH = Join-Path $sdk node_modules
-node solver/check-sdk.js
-```
-
-Person 3 should confirm the runtime version or coordinate pinning and bundling
-the SDK with a static import. Confirm issuer, audience, access-token scopes,
-exact CORS origin and preflight before enabling private storage. Live verification
-requires an approved endpoint and authenticated test users. Repeat the create,
-read, competing updates, stale retry, missing record and cross-owner checks
-using fictional records. Never include tokens or guest details in logs.
+See [cloud integration](cloud.md) for authentication, endpoint checks and cleanup.
