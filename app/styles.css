@@ -1181,7 +1181,7 @@ main > .headline {
 .moveList span {
   color: var(--muted);
 }
-button:active {
+button:not(.pin):active {
   transform: translateY(1px);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1671,3 +1671,156 @@ dialog { box-shadow: 0 24px 90px #24081742; }
   #guests td.empty { grid-column: 1 / -1; padding: 18px; }
   #guests .link { background: var(--soft); min-height: 38px; padding-inline: 10px; }
 }
+
+/* A self-contained wedding rehearsal, separate from the working plan. */
+.weddingLine { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 5px; }
+.weddingLine #status { margin: 0; }
+.weddingLine #status::after { display: none; }
+#tourStart {
+  font-size: 12px;
+  padding: 0 10px;
+  gap: 6px;
+  border: 1px solid #f9d69785;
+  background: #42112785;
+  border-radius: 18px;
+  min-height: 30px;
+  color: #ffe4ac;
+}
+#tourStart:hover { background: #ffdfaa; color: #591932; }
+#tourStart svg { width: 16px; }
+html:has(#tour[open]) { overflow: hidden; }
+#tour {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  width: min(1120px, 96vw);
+  max-width: 100%;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+#tour::backdrop { background: #210e1bc4; backdrop-filter: blur(4px); }
+.tourLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(335px, 34%);
+  align-items: center;
+  padding: 12px;
+  gap: 24px;
+}
+.tourStage, .tourGuide { background: #fffefa; border-radius: 18px; }
+.tourStage {
+  overflow: hidden;
+  box-shadow: 0 0 0 2px #ffda90, 0 0 0 8px #ffcf7c24;
+}
+.tourTop { padding: 14px 20px; background: linear-gradient(100deg, #59152f, #862f49); color: white; }
+.tourTop strong { font: 600 26px "Cormorant Garamond", serif; }
+.tourTop i, #tourClock { color: #ffda9a; }
+#tourClock { font-size: 13px; font-weight: 600; }
+#tourScene, #tourFocus { height: clamp(300px, 44vh, 445px); }
+#tourScene { position: relative; overflow: hidden; isolation: isolate; background: #efe1c7; }
+#tourTag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: #fffaf1f5;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--red);
+  pointer-events: none;
+  box-shadow: 0 2px 10px #3717262b;
+}
+#tourFocus {
+  display: grid;
+  align-items: center;
+  padding: clamp(14px, 2vw, 32px);
+  background: linear-gradient(140deg,#fffaf3,#f8ede5);
+  overflow: auto;
+}
+#tourCaption { text-align: center; font-weight: 650; padding: 15px 8px; color: var(--red); }
+.tourGuide { padding: 20px 24px 24px; position: relative; }
+.tourGuide::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  transform: rotate(45deg);
+  background: #fffefa;
+}
+#tourStep { color: var(--red); font-size: 11px; text-transform: uppercase; letter-spacing: .09em; }
+#tourSkip { padding: 0; min-height: 32px; border: none; background: none; font-size: 13px; gap: 4px; color: #70564e; }
+#tourSkip:hover { color: var(--red); text-decoration: underline; }
+#tourSkip svg { width: 15px; }
+#tourProgress { display: block; width: 100%; height: 5px; accent-color: var(--red); border: none; margin: 10px 0 22px; border-radius: 6px; background: #f2e7dc; }
+#tourProgress::-webkit-progress-bar { background: #f2e7dc; border-radius: 6px; }
+#tourProgress::-webkit-progress-value { background: var(--red); border-radius: 6px; }
+#tourTitle { font-size: 31px; color: #55152c; }
+#tourText { margin: 10px 0 22px; color: #604e4a; }
+.tourButtons { display: flex; gap: 8px; }
+.tourButtons button { padding-inline: 12px; }
+.tourButtons button:disabled { cursor: default; opacity: .44; }
+#tourNext { flex: 1; }
+.tourScores, #tourFocus fieldset { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tourScores > div, #tourFocus label, .tourComparison, .tourFamily {
+  background: #fffefa;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+}
+.tourScores strong { font-size: clamp(22px,3vw,36px); display: block; margin: 14px 0; color: var(--green); }
+.tourScores > div:last-child strong { color: var(--red); }
+.tourScores > div:last-child .progress div { background: var(--red); }
+#tourFocus fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+#tourFocus label { display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; }
+#tourFocus input { width: 16px; height: 16px; flex-shrink: 0; margin: 0; padding: 0; }
+#tourFocus label:has(:checked) { color: var(--red); border-color: var(--red); background: #fff3f2; }
+#tourFocus small { display: block; font-weight: 500; margin-top: 4px; color: #70564e; }
+.tourComparison > div { display: grid; grid-template-columns: 2fr 1fr 1fr; text-align: right; }
+.tourComparison > div > :first-child { text-align: left; }
+.tourComparison > div > :last-child { color: var(--green); }
+.tourComparison > div, .tourFamily .row { padding: 11px 0; border-bottom: 1px solid var(--line); }
+.tourComparison > div:last-child, .tourFamily .row:last-child { border: none; }
+.tourFamily span { margin-left: auto; color: var(--red); font-weight: 600; }
+@media (max-width: 850px) {
+  #tour { width: min(540px, 100%); }
+  .tourLayout { grid-template-columns: minmax(0,1fr); gap: 18px; padding: 12px 14px; }
+  .tourGuide { padding: 12px 18px 18px; }
+  .tourGuide::before { top: -8px; left: calc(50% - 9px); }
+  #tourTitle { font-size: 26px; }
+  #tourText { margin: 7px 0 14px; font-size: 13px; line-height: 1.5; }
+  #tourProgress { margin: 5px 0 12px; }
+  #tourScene, #tourFocus { height: clamp(222px, 34dvh, 345px); }
+  .tourTop { padding: 9px 14px; }
+  .tourTop strong { font-size: 22px; }
+  #tourCaption { padding: 11px 4px; font-size: 12px; }
+  .tourFamily, .tourComparison, .tourScores > div, #tourFocus label { font-size: 13px; padding: 10px; }
+  .tourFamily .row, .tourComparison > div { padding: 7px 0; }
+  #tourFocus label { gap: 5px; }
+  #tourFocus fieldset { gap: 6px; }
+}
+@media (max-width: 480px) {
+  #tourFocus { padding: 8px; }
+  #tourFocus label { display: block; position: relative; padding: 9px 6px; font-size: 12px; }
+  #tourFocus input { position: absolute; width: 13px; height: 13px; top: 10px; }
+  #tourFocus label b { display: block; padding-left: 17px; }
+  #tourFocus small { font-size: 11px; }
+  .tourButtons button { font-size: 13px; padding-inline: 9px; gap: 4px; }
+  .weddingLine { gap: 10px; }
+}
+@media (max-width: 355px) {
+  #tourNext svg { display: none; }
+  .tourComparison > div { font-size: 12px; }
+}
+@media (max-height: 650px) and (max-width: 850px) {
+  .tourLayout { gap: 14px; }
+  #tourScene { height: 184px; }
+  #tourFocus { height: 204px; }
+  .tourTop, #tourCaption { padding-block: 6px; }
+  #tourProgress { margin: 3px 0 7px; }
+  #tourTitle { font-size: 23px; }
+  #tourText { margin: 5px 0 9px; }
+  .tourGuide { padding: 8px 14px 12px; }
+}
+@media print { #tourStart, #tour { display: none; } }
