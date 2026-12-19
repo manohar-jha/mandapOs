@@ -34,6 +34,12 @@ Each row starts from the same 100 guests and 12 tables in a fictional Delhi cour
 
 [Earlier narrated walkthrough](demo/MandapOS-Impact.mp4) · [Captioned demo](demo/MandapOS-Demo.mp4). The videos predate the four-mode selector. The narrated version uses a synthetic voice and shows the earlier 40-move result.
 
+### Compare all four modes
+
+Choose **Delay 90 min** and then **Compare modes**. Each plan starts from the same seats, guest list and forecast. Stars mark the best results where the modes differ, including ties. Average minutes measure time in each guest’s preferred sun or shade over the next hour. Newly seated guests are excluded from table changes.
+
+The comparison runs locally. Choose **Review** to inspect a proposal. Online, the server checks the selected plan. **Cancel** returns to the comparison without changing seats or priorities. **Apply plan** selects the mode and returns to the venue.
+
 ### Watch guests change tables
 
 After you apply a plan, open **Venue** to see the moves. The first route highlights a guest and their group. Each moving badge counts guests sharing a route. Green **+** markers show newly seated guests at their destination. The curves illustrate table changes, not walking paths. Use **Stop** or **Replay** below the map. With reduced motion enabled, the summary appears without animation.
