@@ -39,7 +39,20 @@ Open [the local planner](http://127.0.0.1:4173/). The server binds to loopback a
 1. On Venue, select Table 07. At 11 AM, Dadi Sharma has an estimated 60 minutes of sunlight.
 2. Choose **Delay 90 min**. At 12:30 PM, Table 07 has zero minutes in the sun over the following hour. The plan still has the original assignments.
 3. Choose **Optimize seating**. Review the moves. In the server version, expand **AWS Lambda Powertools · Run metrics**.
-4. The sample moves 40 guests, including Dadi from Table 07 to 02. Light preference matches increase from 31 to 64 out of 64 guests with an expressed preference. All five accessible seat requests are satisfied.
+4. With Balanced selected, 37 guests move, including Dadi from Table 07 to 02. Light preference matches increase from 31 to 64 out of 64. All five accessible seat requests are satisfied.
+
+## Compare seating priorities
+
+Choose a mode under the wedding header, then open **Impact** to preview the trade-offs. Switch modes before applying to compare proposals against the same seating chart. **Optimize seating** opens a review. Only **Apply plan** changes seats. The selected mode applies to the current session and is not saved with the wedding.
+
+| Mode | Priority | Light matches | Families together | Guests moved |
+| --- | --- | ---: | ---: | ---: |
+| Balanced (default) | Weigh light, family groups and moves | 64/64 | 7/20 | 37 |
+| Minimum disruption | Keep more guests at their tables | 64/64 | 4/20 | 33 |
+| Maximum comfort | Increase minutes in preferred light | 64/64 | 5/20 | 52 |
+| Family first | Seat whole families together | 62/64 | 20/20 | 65 |
+
+These results use the original sample after a 90-minute delay. The earlier demo video shows the previous 40-move plan. All four modes enforce capacity, accessibility and separation rules.
 5. Cancel to keep the old plan or apply the proposal. Inspect Seating plan or export the current assignments. To test a shortage, request accessible seats for more than ten people.
 
 Drag the model to rotate and tilt it. When zoomed in, drag to pan. Switch to a top view with the 3D view button. Without WebGL 2, a 2D canvas highlights sun and shade and still supports table selection.

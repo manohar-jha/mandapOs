@@ -1,5 +1,5 @@
 import { account, accessConfig, active } from "./access.js";
-import { dashboard } from "./impact.js";
+import { dashboard, measure } from "./impact.js";
 let lastImpact = null;
 import { venue } from "../venue/scene.js";
 import {
@@ -271,10 +271,17 @@ function rows() {
       )
       .join("") || "<tr><td>No guests found</td></tr>";
 }
+const priority = () => document.querySelector('#priorities input:checked');
+const modeLabel = () => priority().labels[0].querySelector("b").textContent;
+let optimizing = false, modeRevision = 0;
+$("priorities").onchange = () => {
+  modeRevision++;
+  if (page === "impact") render();
+};
 function render() {
   $("status").textContent =
     revision === savedRev ? savedLabel : "Unsaved changes";
-  $("opt").disabled = !guests.length;
+  $("opt").disabled = optimizing || !guests.length;
   $("mode").textContent =
     "Rose Courtyard · " +
     wedding.city +
@@ -322,7 +329,9 @@ function render() {
       guests,
       assign,
       light,
-      last: lastImpact,
+      last: lastImpact?.mode === priority().value ? lastImpact : null,
+      mode: priority().value,
+      modeLabel: modeLabel(),
       clock: time(min),
       esc,
     });
@@ -442,7 +451,9 @@ function compare() {
 }
 $("compare").onclick = compare;
 $("opt").onclick = async () => {
+  const mode = priority().value, requestedModeRevision = modeRevision;
   const payload = {
+    mode,
     guests: guests.map(
       ({
         id,
@@ -463,6 +474,7 @@ $("opt").onclick = async () => {
     previousAssignments: assign,
   };
   const rev = revision;
+  optimizing = true;
   $("opt").disabled = true;
   try {
     const result = api
@@ -475,7 +487,7 @@ $("opt").onclick = async () => {
           })
         ).json()
       : solve(payload);
-    if (rev !== revision)
+    if (rev !== revision || requestedModeRevision !== modeRevision)
       return notice("Inputs changed. Run the optimizer again.");
     if (result.warnings?.length)
       return modal(
@@ -486,7 +498,9 @@ $("opt").onclick = async () => {
     const before = summary(assign),
       after = summary(next);
     const changes = guests.filter((g) => next[g.id] !== assign[g.id]);
+    const families = measure(guests, next, light);
     let proposal =
+      '<b class="strategy">' + modeLabel() + '</b>' +
       "<p>At " +
       time(min) +
       ", " +
@@ -504,7 +518,9 @@ $("opt").onclick = async () => {
       after.satisfied +
       " of " +
       after.access +
-      " accessible seats matched</p>";
+      " accessible seats matched</p>" +
+      '<div class="row"><b>Families together</b><b>' +
+      families.together + " / " + families.groups + "</b></div>";
     if (result.metrics)
       proposal +=
         '<details class="aws"><summary>AWS Lambda Powertools · Run metrics</summary><p>Solver time · ' +
@@ -535,7 +551,7 @@ $("opt").onclick = async () => {
     );
     $("cancel").onclick = () => $("modal").close();
     $("apply").onclick = () => {
-      lastImpact = { before: assign, ...result };
+      lastImpact = { before: assign, ...result, mode };
       report = proposal;
       if (moves.includes(guests[0]?.id)) chosen = next[guests[0].id];
       assign = next;
@@ -552,7 +568,8 @@ $("opt").onclick = async () => {
       "<p>The solver endpoint did not respond correctly. Your previous seating is unchanged. Check the server or use the standalone offline file.</p>",
     );
   } finally {
-    $("opt").disabled = false;
+    optimizing = false;
+    $("opt").disabled = !guests.length;
   }
 };
 $("help").onclick = () =>

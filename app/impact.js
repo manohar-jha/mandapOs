@@ -50,12 +50,13 @@ export function measure(guests, assign, light) {
   };
 }
 const pct = (a, b) => (b ? Math.round((a * 100) / b) : 0);
-export function dashboard({ guests, assign, light, last, clock, esc }) {
+export function dashboard({ guests, assign, light, last, clock, esc, mode, modeLabel }) {
   if (!guests.length)
     return '<div class="card blank"><h2>Start with your guest list</h2><p>Add guests and light preferences to compare seating plans.</p><button data-page="guests">Go to guests →</button></div>';
   const result =
     last ||
     solve({
+      mode,
       guests,
       tables,
       sunMinutesByTable: light,
@@ -94,7 +95,7 @@ export function dashboard({ guests, assign, light, last, clock, esc }) {
       "</div>"
     );
   }
-  return `<div class="row impact-head"><div><h2>Seating impact</h2><p>${last ? "Last applied change" : blocked ? "Current assignments" : "Proposed changes · No seats changed"} · ${clock} IST · 60-minute forecast</p></div><div class="actions"><button id="printImpact">Print report</button>${last ? '<button id="inspect">View changes</button>' : ""}</div></div>
+  return `<div class="row impact-head"><div><h2>Seating impact</h2><p><b class="strategy">${esc(modeLabel)}</b> · ${last ? "Last applied change" : blocked ? "Current assignments" : "Proposed changes · No seats changed"} · ${clock} IST · 60-minute forecast</p></div><div class="actions"><button id="printImpact">Print report</button>${last ? '<button id="inspect">View changes</button>' : ""}</div></div>
  ${blocked ? '<p role="alert">' + esc(blocked) + "</p>" : ""}
  <div class="metrics">
  <section class="score"><div class="dial" style="--value:${pct(b.met, b.total)}%"><b>${indicator(b.met, b.total)}</b></div><div><span>Light preferences met</span><strong>${b.met} of ${b.total}</strong><small>${delta > 0 ? "+" : ""}${delta} matches vs. before</small></div></section>
