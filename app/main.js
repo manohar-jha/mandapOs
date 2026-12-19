@@ -2,6 +2,7 @@ import { account, accessConfig, active } from "./access.js";
 import { dashboard, measure } from "./impact.js";
 import { lateFamily, completePlan } from "./rsvp.js";
 import { guidedTour } from "./tour.js";
+import { candidate, renderComparison } from "./comparison.js";
 let lastImpact = null;
 import { venue } from "../venue/scene.js";
 import { seatPlayback } from "../venue/transitions.js";
@@ -502,41 +503,79 @@ $("rsvp").onclick = () => {
   if (error) return modal("Last-minute RSVP", "<p>" + esc(error) + " Your plan is unchanged.</p>");
   optimize(arrivals);
 };
-async function optimize(arrivals = []) {
-  if (optimizing) return;
-  const rsvp = arrivals.length > 0;
-  const people = rsvp ? [...guests, ...arrivals] : guests;
-  let loading;
-  if (rsvp) {
-    modal("Last-minute RSVP", '<p role="status" id="placing">Finding seats for five guests…</p>');
-    loading = $("placing");
-  }
-  const dismissed = () => rsvp && (!$("modal").open || !loading.isConnected);
-  const mode = priority().value, requestedModeRevision = modeRevision;
-  const payload = {
-    mode,
-    guests: people.map(
-      ({
-        id,
-        sunPreference,
-        needsAccessibleSeat,
-        keepApartFrom,
-        familyId,
-      }) => ({
-        id,
-        sunPreference,
-        needsAccessibleSeat,
-        keepApartFrom,
-        familyId: people.find((g) => g.familyId === familyId).id,
-      }),
-    ),
+function solverInput(people) {
+  const families = new Map();
+  return {
+    guests: people.map(({ id, sunPreference, needsAccessibleSeat, keepApartFrom, familyId }) => {
+      if (!families.has(familyId)) families.set(familyId, id);
+      return { id, sunPreference, needsAccessibleSeat, keepApartFrom, familyId: families.get(familyId) };
+    }),
     tables,
     sunMinutesByTable: light,
     previousAssignments: assign,
   };
+}
+
+const comparison = $("modeDashboard");
+$("closeComparison").onclick = () => comparison.close();
+$("compareModes").onclick = async () => {
+  if (optimizing) return;
+  if (!guests.length) return modal("Compare seating modes", "<p>Add guests or import a guest list to compare plans.</p>");
+  playback.stop();
+  const input = solverInput(guests);
+  const rev = revision;
+  const body = $("comparisonBody");
+  $("comparisonContext").textContent = guests.length + " guests · " + time(min) + " IST · Same starting seats for every mode";
+  body.innerHTML = '<p role="status">Comparing seating plans…</p>';
+  const loading = body.firstElementChild;
+  comparison.showModal();
+  comparison.scrollTop = 0;
+  const options = [];
+  try {
+    for (const radio of document.querySelectorAll("#priorities input")) {
+      // Yield between the four local solves so the dialog can paint and close.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (!comparison.open || !loading.isConnected) return;
+      const label = radio.labels[0];
+      loading.textContent = "Comparing seating plans · " + (options.length + 1) + " of 4";
+      options.push({
+        ...candidate(input, radio.value),
+        radio, selected: radio.checked,
+        label: label.querySelector("b").textContent,
+        icon: label.querySelector("svg").outerHTML,
+      });
+    }
+    body.innerHTML = renderComparison(input, options, esc);
+    for (const button of body.querySelectorAll("[data-review]")) {
+      button.onclick = () => {
+        if (rev !== revision) {
+          comparison.close();
+          return notice("Inputs changed. Compare the plans again.");
+        }
+        optimize([], options.find(o => o.mode === button.dataset.review));
+      };
+    }
+  } catch {
+    body.innerHTML = '<p role="alert">Could not compare these plans. Your seating is unchanged.</p>';
+  }
+};
+async function optimize(arrivals = [], choice = null) {
+  if (optimizing) return;
+  const rsvp = arrivals.length > 0;
+  const people = rsvp ? [...guests, ...arrivals] : guests;
+  let loading;
+  if (rsvp || (choice && api)) {
+    modal(rsvp ? "Last-minute RSVP" : "Review seating", '<p role="status" id="placing">' +
+      (rsvp ? "Finding seats for five guests…" : "Checking this plan with the server…") + "</p>");
+    loading = $("placing");
+  }
+  const dismissed = () => loading && (!$("modal").open || !loading.isConnected);
+  const mode = choice?.mode ?? priority().value, requestedModeRevision = modeRevision;
+  const payload = { mode, ...solverInput(people) };
   const rev = revision;
   optimizing = true;
   $("tourStart").disabled = true;
+  $("compareModes").disabled = true;
   $("rsvp").disabled = true;
   $("opt").disabled = true;
   try {
@@ -549,10 +588,10 @@ async function optimize(arrivals = []) {
             signal: AbortSignal.timeout(15000),
           })
         ).json()
-      : solve(payload);
+      : choice?.result ?? solve(payload);
     if (dismissed()) return;
     if (rev !== revision || requestedModeRevision !== modeRevision) {
-      if (rsvp) $("modal").close();
+      if (loading) $("modal").close();
       return notice("Inputs changed. Run the optimizer again.");
     }
     if (result.warnings?.length)
@@ -562,6 +601,8 @@ async function optimize(arrivals = []) {
       );
     const { assignments: next } = result;
     if (!completePlan(people, next)) throw Error("Invalid seat proposal");
+    if (choice && people.some(g => choice.result.assignments[g.id] !== next[g.id]))
+      return modal("Plan changed", "<p>The server returned a different plan. Refresh the planner and compare again. Your seating is unchanged.</p>");
     const moves = guests.filter(g => assign[g.id] && next[g.id] !== assign[g.id]).map(g => g.id);
     const before = summary(assign),
       after = summary(next, people);
@@ -582,7 +623,7 @@ async function optimize(arrivals = []) {
       ${arrivals.map(g => `<div class="arrival-seat"><b>${esc(g.name)}</b><small>${g.needsAccessibleSeat ? "Accessible · " : ""}${g.sunPreference === "any" ? "Either" : g.sunPreference === "sun" ? "Sun" : "Shade"}</small><span>${label(next[g.id])}</span></div>`).join("")}
     ` : "";
     let proposal =
-      '<b class="strategy">' + modeLabel() + '</b>' +
+      '<b class="strategy">' + esc(choice?.label ?? modeLabel()) + '</b>' +
       arrivalSummary +
       "<p>At " +
       time(min) +
@@ -638,6 +679,11 @@ async function optimize(arrivals = []) {
     );
     $("cancel").onclick = () => $("modal").close();
     $("apply").onclick = () => {
+      if (choice) {
+        choice.radio.checked = true;
+        modeRevision++;
+        comparison.close();
+      }
       lastImpact = { ...result, before: assign, beforeGuests: guests, mode };
       report = proposal;
       if (rsvp) {
@@ -649,8 +695,11 @@ async function optimize(arrivals = []) {
       base = min;
       dirty = false;
       revision++;
-      render();
       $("modal").close();
+      if (choice) {
+        navigate("venue");
+        $("scene").scrollIntoView?.({ block: "center" });
+      } else render();
       notice((rsvp ? "5 guests added" : "Plan applied") + " · " + moves.length + " guests moved");
     };
   } catch {
@@ -662,6 +711,7 @@ async function optimize(arrivals = []) {
   } finally {
     optimizing = false;
     $("tourStart").disabled = false;
+    $("compareModes").disabled = false;
     $("rsvp").disabled = false;
     $("opt").disabled = !guests.length;
   }

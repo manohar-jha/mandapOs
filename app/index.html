@@ -31,11 +31,14 @@
 <div><div class="weddingLine"><div id="status" aria-live="polite"></div><button id="tourStart" aria-haspopup="dialog">@CirclePlay Guided tour</button></div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays <span id="dateLabel">20 Dec 2026</span> <em></em> @MapPin Rose Courtyard, <span id="cityLabel">Delhi</span></div></div>
 <div class="actions"><button id="delay">@Clock3 Delay 90 min</button><button id="rsvp" aria-haspopup="dialog">@UserPlus Last-minute RSVP</button><button class="primary" id="opt">@Sparkles Optimize seating</button></div>
 </section>
+<div class="modeBar">
 <div id="priorities" role="radiogroup" aria-label="Optimization mode">
 <label><input type="radio" name="priority" value="balanced" checked><span>@Scale <b>Balanced</b><small>Weigh all priorities</small></span></label>
 <label><input type="radio" name="priority" value="minimumDisruption"><span>@Armchair <b>Minimum disruption</b><small>Move fewer guests</small></span></label>
 <label><input type="radio" name="priority" value="maximumComfort"><span>@Sun <b>Maximum comfort</b><small>More preferred light</small></span></label>
 <label><input type="radio" name="priority" value="familyFirst"><span>@Users <b>Family first</b><small>Keep families together</small></span></label>
+</div>
+<button id="compareModes" aria-haspopup="dialog">@ChartColumn Compare modes</button>
 </div>
 <div id="alert" hidden></div>
 <section id="venue" class="grid">
@@ -61,6 +64,13 @@
 <section id="seating" hidden><div class="sectionTop"><h2>Seating plan</h2><button id="compare">@History Last optimization</button></div><div id="chart"></div></section>
 <section id="impact" hidden></section><footer><span id="mode"></span><button id="reset">@RotateCcw Reset demo</button></footer>
 </main>
+<dialog id="modeDashboard" aria-labelledby="comparisonTitle">
+  <div class="row comparisonHead">
+    <div><h2 id="comparisonTitle">Compare seating modes</h2><p id="comparisonContext"></p></div>
+    <button id="closeComparison" aria-label="Close comparison">@X</button>
+  </div>
+  <div id="comparisonBody"></div>
+</dialog>
 <dialog id="modal" aria-labelledby="mt"><div class="modalHeader"><h2 id="mt"></h2><button id="close" aria-label="Close">@X</button></div><div id="content"></div></dialog>
 <div id="notice" role="status" hidden></div>
 <dialog id="tour" aria-labelledby="tourTitle" aria-describedby="tourText">
