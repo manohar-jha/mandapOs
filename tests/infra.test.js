@@ -335,3 +335,33 @@ test("hosted build includes only validated public settings, leaving offline buil
   assert.ok(!html.includes(fixture.Unrelated));
   assert.ok(!readFileSync("dist/index.html","utf8").includes(fixture.ClientId));
 });
+
+test("stack handoff checks issuer and audience and exports public fields only", t => {
+  const dir = mkdtempSync(join(tmpdir(),"mandapos-handoff-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const code = `
+    import cp from "node:child_process";
+    import {syncBuiltinESMExports} from "node:module";
+    const Callback = "https://demo.execute-api.ap-south-1.amazonaws.com/";
+    const Issuer = "https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_demo";
+    cp.execFileSync = (command,args) => {
+      if (command !== "aws" || args[1] !== "describe-stacks") throw Error("Unexpected command");
+      const fields = args.includes("mandapos-demo")
+        ? {PlannerUrl:Callback,StorageUrl:"https://private.execute-api.ap-south-1.amazonaws.com"}
+        : {Issuer,Callback,ClientId:"abc123",OAuthOrigin:"https://mandapos-000000000000-ap-south-1.auth.ap-south-1.amazoncognito.com"};
+      return JSON.stringify([{StackStatus:"CREATE_COMPLETE",
+        Outputs:Object.entries({...fields,Extra:"not-for-export"}).map(([OutputKey,OutputValue])=>({OutputKey,OutputValue})),
+        Parameters:Object.entries({EnableWeddingStorage:"true",JwtIssuer:Issuer,JwtAudience:process.argv[1]})
+          .map(([ParameterKey,ParameterValue])=>({ParameterKey,ParameterValue}))}]);
+    };
+    syncBuiltinESMExports();
+    await import("${new URL('../infra/outputs.js',import.meta.url).href}");
+  `;
+  const run = audience => execFileSync(process.execPath,["--input-type=module","-e",code,audience],
+    {cwd:dir,encoding:"utf8",stdio:"pipe"});
+  assert.throws(()=>run("wrong"), /gateway parameters/);
+  const printed = JSON.parse(run("abc123"));
+  const saved = JSON.parse(readFileSync(join(dir,".env.public-outputs.json"),"utf8"));
+  assert.equal(saved.Extra,undefined);
+  assert.deepEqual(printed,publicConfig(saved));
+});
