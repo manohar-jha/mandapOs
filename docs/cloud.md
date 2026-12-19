@@ -1,6 +1,6 @@
 # Cloud and venue integration
 
-The hosted demo runs in Mumbai (ap-south-1). The mandapos-demo stack serves the planner and private storage. The mandapos-identity stack manages Cognito.
+The hosted demo runs in Mumbai (ap-south-1). The mandapos-demo stack serves the planner and private storage. The mandapos-identity-email stack manages Cognito.
 
 [View the architecture](aws-architecture.svg) · [Open the planner](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/)
 
@@ -75,10 +75,16 @@ public-only step on a storage-enabled stack. It would delete the table.
 the trailing slash. Preview the independent identity stack.
 
 ```sh
-aws cloudformation deploy --stack-name mandapos-identity --region ap-south-1 \
+aws cloudformation deploy --stack-name mandapos-identity-email --region ap-south-1 \
   --template-file infra/identity.yaml --parameter-overrides PlannerUrl="$PLANNER" \
   --no-execute-changeset
 ```
+
+Cognito fixes required attributes at pool creation. The email-required
+stack uses its own domain so the original pool remains available for rollback.
+Before switching issuers, check the original pool for users and the table for
+saved weddings. With existing records, plan a migration first because storage
+ownership depends on the issuer and user ID.
 
 Expect a Cognito Lite pool, hosted domain, resource server and public code
 client. The identity update opens public self-registration with an email code
@@ -165,7 +171,7 @@ and check usage. See [Lambda](https://aws.amazon.com/lambda/pricing/),
 
 After the demo get deletion approval and export needed fictional records.
 Run sam delete --stack-name mandapos-demo --region ap-south-1 followed by
-aws cloudformation delete-stack --stack-name mandapos-identity --region ap-south-1.
+aws cloudformation delete-stack --stack-name mandapos-identity-email --region ap-south-1.
 Wait for deletion and verify both APIs, functions, roles, table, logs, domain
 and pool are gone. Inspect versioned SAM artifacts and remove only this demo's
 objects with approval. Preserve shared buckets. No automatic expiry is set.
