@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { repository, StorageError } from "./repository.js";
 
@@ -6,7 +7,9 @@ let client;
 function runtimeClient() {
   // Storage Lambda only. Use the Node 22 runtime SDK until Person 3 pins
   // @aws-sdk/client-dynamodb in the build and switches to a static import.
-  const { DynamoDB } = createRequire(__filename)("@aws-sdk/client-dynamodb");
+  const load = createRequire(typeof __filename === "string"
+    ? __filename : resolve("package.json"));
+  const { DynamoDB } = load("@aws-sdk/client-dynamodb");
   return client ??= new DynamoDB({});
 }
 
