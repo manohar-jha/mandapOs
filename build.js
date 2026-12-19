@@ -91,6 +91,23 @@ fs.writeFileSync(
 );
 const lambda = await build({
   entryPoints: ["solver/handler.js"],
+  // Both main and the proposed backend branch defer loading the runtime SDK.
+  // Replace just that loader in the bundle, keeping the source adapter intact.
+  plugins: [{
+    name: "bundle-dynamodb",
+    setup(builder) {
+      builder.onResolve({filter: /^node:module$/}, ({importer}) => {
+        if (importer === fs.realpathSync("solver/dynamo.js"))
+          return {path: "sdk-loader", namespace: "mandapos"};
+      });
+      builder.onLoad({filter: /^sdk-loader$/, namespace: "mandapos"}, () => ({
+        resolveDir: process.cwd(),
+        contents: 'export const createRequire = () => name => {' +
+          'if (name !== "@aws-sdk/client-dynamodb") throw Error("Unexpected adapter dependency");' +
+          'return require("@aws-sdk/client-dynamodb"); };',
+      }));
+    },
+  }],
   target: "node22",
   metafile: true,
   platform: "node",
@@ -98,6 +115,9 @@ const lambda = await build({
   bundle: true,
   outfile: dir + "/handler.cjs",
 });
+
+if (!Object.keys(lambda.metafile.inputs).some(p => p.includes("@aws-sdk/client-dynamodb/")))
+  throw Error("Missing packaged DynamoDB SDK");
 
 // Only Node built-ins may remain external: deploy dist/ without node_modules.
 for (const output of Object.values(lambda.metafile.outputs))

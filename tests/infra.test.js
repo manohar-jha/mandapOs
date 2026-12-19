@@ -237,3 +237,57 @@ test("planner GET and PUT match SAM storage routes using a local versioned fixtu
   assert.deepEqual(edits, originalEdits);
   assert.deepEqual(calls, ["GET", "PUT", "GET", "PUT", "PUT", "GET"]);
 });
+
+test("isolated bundle signs SDK requests only to a loopback DynamoDB fixture", t => {
+  const dir = mkdtempSync(join(tmpdir(), "mandapos-sdk-"));
+  t.after(() => rmSync(dir, {recursive:true, force:true}));
+  copyFileSync("dist/handler.cjs", join(dir,"handler.cjs"));
+  const program = `
+    const assert = require("node:assert/strict");
+    const http = require("node:http");
+    const {handler} = require("./handler.cjs");
+    const draft = {id:"fixture", coupleNames:"Alice & Bob", city:"Delhi", date:"2026-12-20",
+      startMin:660, venueId:"courtyard", guests:[], assignments:{}, version:0};
+    let item;
+    const db = http.createServer(async (req,res) => {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      const data = JSON.parse(body);
+      assert.equal(data.TableName,"fixture-table");
+      assert.match(req.headers.authorization,/^AWS4-HMAC-SHA256/);
+      if (req.headers["x-amz-target"].endsWith(".GetItem")) {
+        assert.equal(data.ConsistentRead,true);
+        return res.end(JSON.stringify({Item:item}));
+      }
+      const vals = data.ExpressionAttributeValues;
+      if (item && (!vals || vals[":owner"].S !== item.owner.S || vals[":expected"].N !== item.version.N)) {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({__type:"ConditionalCheckFailedException"}));
+      }
+      assert.equal(data.ConditionExpression,item ? "#owner = :owner AND #version = :expected" : "attribute_not_exists(id)");
+      item = data.Item;
+      res.end("{}");
+    });
+    db.listen(0,"127.0.0.1",async () => {
+      try {
+        process.env.AWS_ENDPOINT_URL_DYNAMODB = "http://127.0.0.1:"+db.address().port;
+        const call = async (sub,version) => (await handler({rawPath:"/weddings/fixture",
+          requestContext:{http:{method:version == null ? "GET":"PUT"},
+          authorizer:{jwt:{claims:{iss:"https://issuer.example",sub}}}},
+          body:JSON.stringify({...draft,version})})).statusCode;
+        assert.equal(await call(null),401);
+        assert.equal(await call("a",0),200);
+        assert.equal(await call("a"),200);
+        assert.equal(await call("b"),404);
+        assert.equal(await call("b",1),409);
+        assert.equal(await call("a",1),200);
+        assert.equal(await call("a",1),409);
+      } finally { db.close(); }
+    });
+  `;
+  const out = execFileSync(process.execPath, ["-e",program], {cwd:dir, timeout:15000, encoding:"utf8",
+    env:{SystemRoot:process.env.SystemRoot, HOME:dir, USERPROFILE:dir, AWS_REGION:"ap-south-1",
+      AWS_EC2_METADATA_DISABLED:"true", WEDDINGS_TABLE:"fixture-table",
+      AWS_ACCESS_KEY_ID:"fixture", AWS_SECRET_ACCESS_KEY:"fixture"}});
+  assert.equal(out.trim(),"");
+});
