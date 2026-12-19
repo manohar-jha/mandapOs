@@ -1,6 +1,7 @@
 import { sample, tables, forecast } from "../shared/wedding.js";
 import { solve } from "../solver/engine.js";
 import { venue } from "../venue/scene.js";
+import { seatPlayback } from "../venue/transitions.js";
 import { measure } from "./impact.js";
 import { lateFamily, completePlan } from "./rsvp.js";
 import { defaults } from "./planner.js";
@@ -32,7 +33,7 @@ function scenario() {
     }
     return cache.get(key);
   }
-  return { morning, noon, start, before, arrivals, plan, initial: measure(guests, start, morning) };
+  return { guests, morning, noon, start, before, arrivals, plan, initial: measure(guests, start, morning) };
 }
 
 export function guidedTour() {
@@ -42,7 +43,7 @@ export function guidedTour() {
     name: input.labels[0].querySelector("b").textContent,
     hint: input.labels[0].querySelector("small").textContent,
   }));
-  let map, demo, step, mode, picked;
+  let map, playback, demo, step, mode, picked;
   const steps = [
     ["A winter wedding in Delhi", "Seat 100 guests at Aarav and Meera’s wedding. This one-minute tour uses a separate sample plan.", "Explore venue"],
     ["Follow the sunlight", "Select any numbered table to see its estimated minutes of direct sun over the next hour. Guests who prefer sun need at least 30 minutes.", "Meet Dadi"],
@@ -71,6 +72,7 @@ export function guidedTour() {
   }
 
   function show(index) {
+    playback.clear();
     step = index;
     let [title, text, action] = steps[step];
     const { before, start, noon, initial } = demo;
@@ -133,6 +135,7 @@ export function guidedTour() {
         text = `${modeName} meets ${stats.met} of ${stats.total} light preferences. ${moved} guests change tables. Dadi gets ${noon[id]} minutes of sun at ${tableName(id)}. Now the Iyers call.`;
       }
       highlight(id);
+      if (step === 6) playback.show(demo.guests, start, demo.plan(mode, false).seats);
     }
     if (caption) $("tourCaption").textContent = caption;
     $("tourClock").textContent = step < 3 ? "11:00 AM IST" : "12:30 PM IST";
@@ -158,11 +161,13 @@ export function guidedTour() {
   $("tourStart").onclick = () => {
     demo = scenario();
     map ??= venue(scene, id => highlight(id));
+    playback ??= seatPlayback(scene);
     restart();
     dialog.showModal();
     highlight(picked);
   };
   $("tourRestart").onclick = restart;
+  dialog.addEventListener("close", () => playback?.clear());
   $("tourSkip").onclick = () => dialog.close();
   $("tourBack").onclick = () => show(step - 1);
   $("tourNext").onclick = () => step === steps.length - 1 ? dialog.close() : show(step + 1);
