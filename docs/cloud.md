@@ -1,9 +1,10 @@
 # Cloud and venue integration
 
-Person 3 owns this document; target feature freeze: 20 December 2026, noon IST.
-No AWS resources have been deployed by this branch.
+The hosted demo runs in Mumbai (ap-south-1). The mandapos-demo stack serves the planner and private storage. The mandapos-identity stack manages Cognito.
 
-## Venue handoff to Person 1
+[View the architecture](aws-architecture.svg) · [Open the planner](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/)
+
+## Venue integration
 
 ```js
 import { getVenue, forecast, sun } from '../shared/wedding.js';
@@ -21,11 +22,12 @@ cities, venues and dates throw RangeError. Start time is integer IST minutes
 0–1439; the forecast covers the next 60 minutes, including across midnight.
 `sun` also accepts fractional minutes for midpoint sampling. The renderer shows
 instantaneous light; scores count the following hour, so these are not the same quantity.
+
 ## Cloud release gates
 
 Only fictional data belongs in this demo. The default build has no sign-in settings.
 Node 24.16 and SAM CLI 1.175 passed the local checks below. The target runtime
-is Node 22. No AWS deployment, live identity, metrics or storage is verified.
+is Node 22. Live checks covered Cognito sign-in, save and reopen, owner isolation, conflicting writes and CloudWatch metrics. The four-mode release also passed desktop and mobile-width browser checks.
 
 ```sh
 npm ci
@@ -37,10 +39,9 @@ sam build
 
 Build from a clean checkout. Only handler.cjs, index.html and manifest.json belong
 in dist. Compare the staged files in both .aws-sam/build functions against dist.
-The local zip was 531,590 bytes before hosted configuration. The two functions
-share the package. The public role has no table rights or table environment value.
+The two functions share the same package. The public role has no table rights or table environment value.
 A scoped esbuild loader packages @aws-sdk/client-dynamodb 3.1194.0 for the
-adapter in main and PR #6. Do not rely on the runtime copy. The independent
+storage adapter. Do not rely on the runtime copy. The independent
 loopback test exercises real SDK serialization with fake credentials and a mock
 service. PR #6's standalone prototype interception targets an external SDK copy.
 Use the isolated test in tests/infra.test.js for the bundle.
@@ -110,7 +111,7 @@ Verify the second identity cannot read or overwrite the first identity's
 record. Use a fictional v0 create, GET v1, two concurrent v1 PUTs (200/409),
 then GET v2. The public API must return 404 for /weddings/test.
 
-4. Generate Person 1's public settings from the deployed outputs. Check the
+4. Generate the public frontend settings from the deployed outputs. Check the
 printed clientId, authorizeUrl, tokenUrl, storageOrigin and scope. Keep the
 generated file outside source control. Build and repeat step 3 with the same
 parameters. Reject unexpected changes to URLs or table identity.
