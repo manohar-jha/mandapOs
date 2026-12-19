@@ -1,3 +1,4 @@
+import { publicConfig } from "./infra/config.js";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { isBuiltin } from "node:module";
@@ -34,10 +35,24 @@ for (const [name, path, weight, style] of [
     fs.readFileSync("node_modules/" + path + ".woff2", "base64") +
     ') format("woff2")}';
 }
+const settings = process.env.MANDAPOS_PUBLIC_OUTPUTS;
+const config = settings && publicConfig(JSON.parse(fs.readFileSync(settings, "utf8").replace(/^\uFEFF/, "")));
+const accessPlugin = {
+  name: "public-access-config",
+  setup(builder) {
+    builder.onLoad({filter: /[\\/]app[\\/]access\.js$/}, ({path}) => {
+      const source = fs.readFileSync(path,"utf8");
+      const marker = "export const accessConfig = null;";
+      if (!source.includes(marker)) throw Error("Review the planner access config interface.");
+      return {contents:source.replace(marker, "export const accessConfig = " + JSON.stringify(config) + ";")};
+    });
+  },
+};
 const js = (
   await build({
     entryPoints: ["app/main.js"],
     bundle: true,
+    plugins: config ? [accessPlugin] : [],
     minify: true,
     write: false,
     legalComments: "inline",

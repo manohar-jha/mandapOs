@@ -1,0 +1,67 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: MandapOS invite-only demo sign-in for one HTTPS planner
+Parameters:
+  PlannerUrl:
+    Type: String
+    AllowedPattern: '^https://[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com/$'
+Resources:
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolTier: LITE
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: admin_only
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 14
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 1
+  Domain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref Pool
+      Domain: !Sub 'mandapos-${AWS::AccountId}-${AWS::Region}'
+  Weddings:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      UserPoolId: !Ref Pool
+      Identifier: mandapos
+      Name: Wedding storage
+      Scopes:
+        - ScopeName: weddings
+          ScopeDescription: Read and save your own fictional weddings
+  BrowserClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: Weddings
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, mandapos/weddings]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Ref PlannerUrl]
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 1
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+Outputs:
+  Issuer:
+    Value: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
+  ClientId:
+    Value: !Ref BrowserClient
+  Callback:
+    Value: !Ref PlannerUrl
+  OAuthOrigin:
+    Value: !Sub 'https://${Domain}.auth.${AWS::Region}.amazoncognito.com'
