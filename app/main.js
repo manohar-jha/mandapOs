@@ -105,6 +105,19 @@ if (!map.webgl) {
   $("plan").textContent = "2D view";
   $("plan").disabled = true;
 }
+const weddings = $("weddings");
+document.addEventListener("click", e => {
+  if (!weddings.contains(e.target) || e.target.closest(".file-list button")) weddings.open = false;
+});
+document.addEventListener("focusin", e => {
+  if (!weddings.contains(e.target)) weddings.open = false;
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && weddings.open) {
+    weddings.open = false;
+    weddings.querySelector("summary").focus();
+  }
+});
 function modal(title, body) {
   $("mt").textContent = title;
   $("content").innerHTML = body;
@@ -124,7 +137,12 @@ function navigate(to) {
     $(p).hidden = p !== to;
   document
     .querySelectorAll("nav button")
-    .forEach((b) => b.classList.toggle("active", b.dataset.page === to));
+    .forEach((b) => {
+      const current = b.dataset.page === to;
+      b.classList.toggle("active", current);
+      if (current) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
   render();
 }
 function summary(a, people = guests) {
@@ -152,6 +170,8 @@ function summary(a, people = guests) {
 }
 function overview() {
   const s = summary(assign);
+  const free = tables.reduce((sum, t) => sum + t.capacity, 0) - guests.length;
+  $("vacancies").textContent = free > 0 ? free + " free" : free === 0 ? "Full" : -free + " over";
   const stats = [
     ["Users", "Guests", guests.length],
     ["Armchair", "Tables", tables.length],
@@ -230,6 +250,9 @@ function card(t, all = false) {
     " seats filled &nbsp; · &nbsp; " +
     t.accessibleSeats +
     " accessible</div>" +
+    '<div class="seats" aria-hidden="true">' +
+    Array.from({ length: t.capacity }, (_, i) => i < group.length ? '<i class="taken"></i>' : '<i></i>').join("") +
+    "</div>" +
     (group.length
       ? group
           .slice(0, all ? 10 : 3)
@@ -252,6 +275,7 @@ function rows() {
       .toLowerCase()
       .includes($("find").value.toLowerCase()),
   );
+  $("matches").textContent = list.length === guests.length ? guests.length : list.length + " of " + guests.length;
   $("rows").innerHTML =
     list
       .map(
@@ -270,7 +294,7 @@ function rows() {
           g.id +
           '">Edit</button></td></tr>',
       )
-      .join("") || "<tr><td>No guests found</td></tr>";
+      .join("") || '<tr><td colspan="6" class="empty">No guests found</td></tr>';
 }
 const priority = () => document.querySelector('#priorities input:checked');
 const modeLabel = () => priority().labels[0].querySelector("b").textContent;
@@ -325,7 +349,12 @@ function render() {
     $("clock").textContent = time(min);
     map.update(min, chosen, wedding);
     overview();
-    $("info").innerHTML = card(tables.find((t) => t.id === chosen));
+    const selected = tables.find(t => t.id === chosen);
+    $("info").innerHTML = card(selected);
+    const count = guests.filter(g => assign[g.id] === selected.id).length;
+    $("tablePeek").dataset.details = selected.id;
+    $("tablePeek").querySelector("span").textContent =
+      label(selected.id) + " · " + count + "/" + selected.capacity + " seated · View details";
   } else if (page === "impact") {
     $("impact").innerHTML = dashboard({
       guests,
