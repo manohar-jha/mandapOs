@@ -4,6 +4,7 @@ import { lateFamily, completePlan } from "./rsvp.js";
 import { guidedTour } from "./tour.js";
 let lastImpact = null;
 import { venue } from "../venue/scene.js";
+import { seatPlayback } from "../venue/transitions.js";
 import {
   defaults,
   estimate,
@@ -93,6 +94,9 @@ const map = venue($("scene"), (id) => {
   chosen = id;
   render();
 });
+const playback = seatPlayback($("scene"));
+let playedImpact = null;
+$("tourStart").addEventListener("click", playback.stop);
 $("mode").textContent =
   "Sample wedding · " +
   (api
@@ -120,6 +124,7 @@ document.addEventListener("keydown", e => {
   }
 });
 function modal(title, body) {
+  playback.stop();
   $("mt").textContent = title;
   $("content").innerHTML = body;
   if (!$("modal").open) $("modal").showModal();
@@ -133,6 +138,7 @@ function notice(s) {
   timer = setTimeout(() => ($("notice").hidden = true), 3500);
 }
 function navigate(to) {
+  if (to !== "venue") playback.stop();
   page = to;
   for (const p of ["venue", "guests", "seating", "impact"])
     $(p).hidden = p !== to;
@@ -305,6 +311,10 @@ $("priorities").onchange = () => {
   if (page === "impact") render();
 };
 function render() {
+  if (!lastImpact && playedImpact) {
+    playback.clear();
+    playedImpact = null;
+  }
   $("status").textContent =
     revision === savedRev ? savedLabel : "Unsaved changes";
   $("opt").disabled = optimizing || !guests.length;
@@ -349,6 +359,10 @@ function render() {
     $("range").style.setProperty("--p", ((min - 540) / 420) * 100 + "%");
     $("clock").textContent = time(min);
     map.update(min, chosen, wedding);
+    if (lastImpact && lastImpact !== playedImpact) {
+      playback.show(guests, lastImpact.before, assign);
+      playedImpact = lastImpact;
+    }
     overview();
     const selected = tables.find(t => t.id === chosen);
     $("info").innerHTML = card(selected);

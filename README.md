@@ -34,6 +34,10 @@ Each row starts from the same 100 guests and 12 tables in a fictional Delhi cour
 
 [Earlier narrated walkthrough](demo/MandapOS-Impact.mp4) · [Captioned demo](demo/MandapOS-Demo.mp4). The videos predate the four-mode selector. The narrated version uses a synthetic voice and shows the earlier 40-move result.
 
+### Watch guests change tables
+
+After you apply a plan, open **Venue** to see the moves. The first route highlights a guest and their group. Each moving badge counts guests sharing a route. Green **+** markers show newly seated guests at their destination. The curves illustrate table changes, not walking paths. Use **Stop** or **Replay** below the map. With reduced motion enabled, the summary appears without animation.
+
 ## Try a last-minute RSVP
 
 Choose a seating mode and select **Last-minute RSVP**. Preview five fictional Iyer family members, including one guest who needs an accessible seat. Check their tables, whether they sit together and how many existing guests would move. If you changed the start time too, the move count includes both changes since the last seating plan.

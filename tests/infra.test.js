@@ -193,11 +193,13 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   assert.match(byId("content").textContent, /Balanced.*64 of 64.*37 guests change tables/s);
   click("cancel");
   assert.match(byId("info").textContent, /Table 07.*0 min sun.*Dadi/s);
+  assert.equal(doc.querySelector("#scene + .moveBar").hidden, true);
   click("export");
   assert.match(await csv.text(), /"Dadi".*"Table 07","12:30 PM","0","Needs review"/);
   click("opt");
   click("apply");
   assert.match(byId("info").textContent, /Table 02.*Dadi/s);
+  assert.equal(doc.querySelector("#scene + .moveBar span").textContent, "37 moved");
   click("export");
   assert.equal(filename, "MandapOS-seating.csv");
   const rows = (await csv.text()).split("\r\n");
@@ -210,6 +212,7 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   click("local");
   click("later");
   assert.equal(byId("clock").textContent, "12:45 PM");
+  assert.equal(doc.querySelector("#scene + .moveBar").hidden, true);
   click("open");
   doc.querySelector(".saved").click();
   assert.equal(byId("clock").textContent, "12:30 PM");
