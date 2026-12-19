@@ -1,5 +1,6 @@
 import { account, accessConfig, active } from "./access.js";
 import { dashboard, measure } from "./impact.js";
+import { lateFamily, completePlan } from "./rsvp.js";
 let lastImpact = null;
 import { venue } from "../venue/scene.js";
 import {
@@ -126,12 +127,12 @@ function navigate(to) {
     .forEach((b) => b.classList.toggle("active", b.dataset.page === to));
   render();
 }
-function summary(a) {
-  const prefer = guests.filter((g) => g.sunPreference !== "any");
+function summary(a, people = guests) {
+  const prefer = people.filter((g) => g.sunPreference !== "any");
   const met = prefer.filter((g) =>
     g.sunPreference === "sun" ? light[a[g.id]] >= 30 : light[a[g.id]] < 30,
   ).length;
-  const access = guests.filter((g) => g.needsAccessibleSeat);
+  const access = people.filter((g) => g.needsAccessibleSeat);
   const satisfied = tables.reduce(
     (s, t) =>
       s +
@@ -282,6 +283,7 @@ function render() {
   $("status").textContent =
     revision === savedRev ? savedLabel : "Unsaved changes";
   $("opt").disabled = optimizing || !guests.length;
+  $("rsvp").disabled = optimizing;
   $("mode").textContent =
     "Rose Courtyard · " +
     wedding.city +
@@ -450,11 +452,26 @@ function compare() {
   );
 }
 $("compare").onclick = compare;
-$("opt").onclick = async () => {
+$("opt").onclick = () => optimize();
+$("rsvp").onclick = () => {
+  const { arrivals, error } = lateFamily(guests);
+  if (error) return modal("Last-minute RSVP", "<p>" + esc(error) + " Your plan is unchanged.</p>");
+  optimize(arrivals);
+};
+async function optimize(arrivals = []) {
+  if (optimizing) return;
+  const rsvp = arrivals.length > 0;
+  const people = rsvp ? [...guests, ...arrivals] : guests;
+  let loading;
+  if (rsvp) {
+    modal("Last-minute RSVP", '<p role="status" id="placing">Finding seats for five guests…</p>');
+    loading = $("placing");
+  }
+  const dismissed = () => rsvp && (!$("modal").open || !loading.isConnected);
   const mode = priority().value, requestedModeRevision = modeRevision;
   const payload = {
     mode,
-    guests: guests.map(
+    guests: people.map(
       ({
         id,
         sunPreference,
@@ -466,7 +483,7 @@ $("opt").onclick = async () => {
         sunPreference,
         needsAccessibleSeat,
         keepApartFrom,
-        familyId: guests.find((g) => g.familyId === familyId).id,
+        familyId: people.find((g) => g.familyId === familyId).id,
       }),
     ),
     tables,
@@ -475,6 +492,7 @@ $("opt").onclick = async () => {
   };
   const rev = revision;
   optimizing = true;
+  $("rsvp").disabled = true;
   $("opt").disabled = true;
   try {
     const result = api
@@ -487,20 +505,40 @@ $("opt").onclick = async () => {
           })
         ).json()
       : solve(payload);
-    if (rev !== revision || requestedModeRevision !== modeRevision)
+    if (dismissed()) return;
+    if (rev !== revision || requestedModeRevision !== modeRevision) {
+      if (rsvp) $("modal").close();
       return notice("Inputs changed. Run the optimizer again.");
+    }
     if (result.warnings?.length)
       return modal(
         "Review constraints",
         "<p>" + esc(result.warnings[0]) + "</p>",
       );
-    const { assignments: next, movedGuestIds: moves } = result;
+    const { assignments: next } = result;
+    if (!completePlan(people, next)) throw Error("Invalid seat proposal");
+    const moves = guests.filter(g => assign[g.id] && next[g.id] !== assign[g.id]).map(g => g.id);
     const before = summary(assign),
-      after = summary(next);
+      after = summary(next, people);
     const changes = guests.filter((g) => next[g.id] !== assign[g.id]);
-    const families = measure(guests, next, light);
+    const families = measure(people, next, light);
+    const seated = guests.filter(g => assign[g.id]).length;
+    const incomingTables = new Set(arrivals.map(g => next[g.id]));
+    const arrivalSummary = rsvp ? `
+      <section class="arrival">
+        <div class="row"><b>${esc(arrivals[0].familyId)} family</b><span>+5 sample guests</span></div>
+        <p>${incomingTables.size === 1 ? "All five together" : "Split across " + incomingTables.size + " tables"} · 1 accessible seat</p>
+        <div class="arrival-stats">
+          <span><strong>${guests.length} → ${people.length}</strong>Guests</span>
+          <span><strong>${seated - moves.length}</strong>Stay put</span>
+          <span><strong>${moves.length}</strong>Move tables</span>
+        </div>
+      </section>
+      ${arrivals.map(g => `<div class="arrival-seat"><b>${esc(g.name)}</b><small>${g.needsAccessibleSeat ? "Accessible · " : ""}${g.sunPreference === "any" ? "Either" : g.sunPreference === "sun" ? "Sun" : "Shade"}</small><span>${label(next[g.id])}</span></div>`).join("")}
+    ` : "";
     let proposal =
       '<b class="strategy">' + modeLabel() + '</b>' +
+      arrivalSummary +
       "<p>At " +
       time(min) +
       ", " +
@@ -509,7 +547,9 @@ $("opt").onclick = async () => {
       after.n +
       " light preferences are met. " +
       moves.length +
-      ' guests change tables.</p><div class="row"><b>Light preferences</b><b>' +
+      (moves.length === 1 ? " guest changes tables" : " guests change tables") +
+      (rsvp && min !== base ? " compared with the " + time(base) + " plan, including the time change" : "") +
+      '.</p><div class="row"><b>Light preferences</b><b>' +
       before.pct +
       "% → " +
       after.pct +
@@ -536,7 +576,7 @@ $("opt").onclick = async () => {
         "</pre></details>";
     if (changes.length)
       proposal +=
-        "<h3>Table changes</h3>" +
+        (rsvp ? "<h3>Existing guest changes</h3>" : "<h3>Table changes</h3>") +
         changes
           .map(
             ({ id, name }) =>
@@ -545,33 +585,41 @@ $("opt").onclick = async () => {
           .join("");
     else proposal += "<p>All current assignments can stay in place.</p>";
     modal(
-      "Review seating",
+      rsvp ? "Last-minute RSVP preview" : "Review seating",
       proposal +
-        '<div class="apply actions"><button id="cancel">Cancel</button><button class="primary" id="apply">Apply plan</button></div>',
+        (rsvp ? '<p class="small">Preview only. Cancel to keep your guest list and seating unchanged.</p>' : "") +
+        '<div class="apply actions"><button id="cancel">Cancel</button><button class="primary" id="apply">' +
+        (rsvp ? "Add 5 &amp; apply" : "Apply plan") + '</button></div>',
     );
     $("cancel").onclick = () => $("modal").close();
     $("apply").onclick = () => {
-      lastImpact = { before: assign, ...result, mode };
+      lastImpact = { ...result, before: assign, beforeGuests: guests, mode };
       report = proposal;
-      if (moves.includes(guests[0]?.id)) chosen = next[guests[0].id];
+      if (rsvp) {
+        guests = people;
+        chosen = next[arrivals[0].id];
+        $("find").value = "";
+      } else if (moves.includes(guests[0]?.id)) chosen = next[guests[0].id];
       assign = next;
       base = min;
       dirty = false;
       revision++;
       render();
       $("modal").close();
-      notice("Plan applied · " + moves.length + " guests moved");
+      notice((rsvp ? "5 guests added" : "Plan applied") + " · " + moves.length + " guests moved");
     };
   } catch {
+    if (dismissed()) return;
     modal(
       "Could not optimize",
       "<p>The solver endpoint did not respond correctly. Your previous seating is unchanged. Check the server or use the standalone offline file.</p>",
     );
   } finally {
     optimizing = false;
+    $("rsvp").disabled = false;
     $("opt").disabled = !guests.length;
   }
-};
+}
 $("help").onclick = () =>
   modal(
     "About MandapOS",

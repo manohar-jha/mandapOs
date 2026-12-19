@@ -65,7 +65,7 @@ export function dashboard({ guests, assign, light, last, clock, esc, mode, modeL
   const blocked = result.warnings?.[0];
   const before = last?.before || assign,
     after = blocked ? assign : result.assignments;
-  const a = measure(guests, before, light),
+  const a = measure(last?.beforeGuests ?? guests, before, light),
     b = measure(guests, after, light);
   const moved = guests.filter(
     (g) => before[g.id] && before[g.id] !== after[g.id],

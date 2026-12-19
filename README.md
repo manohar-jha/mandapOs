@@ -30,6 +30,12 @@ Each row starts from the same 100 guests and 12 tables in a fictional Delhi cour
 
 [Earlier narrated walkthrough](demo/MandapOS-Impact.mp4) · [Captioned demo](demo/MandapOS-Demo.mp4). The videos predate the four-mode selector. The narrated version uses a synthetic voice and shows the earlier 40-move result.
 
+## Try a last-minute RSVP
+
+Choose a seating mode and select **Last-minute RSVP**. Preview five fictional Iyer family members, including one guest who needs an accessible seat. Check their tables, whether they sit together and how many existing guests would move. If you changed the start time too, the move count includes both changes since the last seating plan.
+
+**Cancel** keeps the current guest list and seats. **Add 5 & apply** updates both. Save the wedding to reopen it later. The preview requires five free seats and at least one remaining accessible seat.
+
 ## Plan a wedding
 
 - **Create** a wedding with a date, start time and city. Delhi, Jaipur and Lucknow share the Rose Courtyard layout. All times are IST.
