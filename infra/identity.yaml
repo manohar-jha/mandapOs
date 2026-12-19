@@ -11,6 +11,11 @@ Resources:
       UserPoolTier: LITE
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: false
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Mutable: true
+          Required: true
       AutoVerifiedAttributes: [email]
       VerificationMessageTemplate:
         DefaultEmailOption: CONFIRM_WITH_CODE
@@ -30,7 +35,7 @@ Resources:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
       UserPoolId: !Ref Pool
-      Domain: !Sub 'mandapos-${AWS::AccountId}-${AWS::Region}'
+      Domain: !Sub 'mandapos-${AWS::AccountId}-v2-${AWS::Region}'
   Weddings:
     Type: AWS::Cognito::UserPoolResourceServer
     Properties:
