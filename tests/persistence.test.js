@@ -116,9 +116,15 @@ test("HTTP API v2 requires verified issuer and subject, isolates owners and chec
     assert.equal((await route(event(other, saved), storage)).statusCode, 409);
   }
   assert.deepEqual(JSON.parse((await route(event(owner), storage)).body), saved);
-  const results = await Promise.all([1, 2].map(() => route(event(owner, saved), storage)));
+  const edits = [690, 750].map((startMin, index) => ({
+    ...saved, startMin, assignments: { G001: index ? "T02" : "T06" },
+    guests: saved.guests.map((g, i) => i === 1
+      ? { ...g, sunPreference: index ? "any" : "shade" } : g),
+  }));
+  const results = await Promise.all(edits.map(edit => route(event(owner, edit), storage)));
   assert.deepEqual(results.map(r => r.statusCode).sort(), [200, 409]);
-  assert.equal(JSON.parse((await route(event(owner), storage)).body).version, 2);
+  const winner = edits[results.findIndex(r => r.statusCode === 200)];
+  assert.deepEqual(JSON.parse((await route(event(owner), storage)).body), { ...winner, version: 2 });
 });
 
 test("bundled Lambda has no local fallback and ignores spoofed headers", async t => {
