@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: MandapOS invite-only demo sign-in for one HTTPS planner
+Description: MandapOS email-verified registration and sign-in for one HTTPS planner
 Parameters:
   PlannerUrl:
     Type: String
@@ -10,10 +10,13 @@ Resources:
     Properties:
       UserPoolTier: LITE
       AdminCreateUserConfig:
-        AllowAdminCreateUserOnly: true
+        AllowAdminCreateUserOnly: false
+      AutoVerifiedAttributes: [email]
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
       AccountRecoverySetting:
         RecoveryMechanisms:
-          - Name: admin_only
+          - Name: verified_email
             Priority: 1
       Policies:
         PasswordPolicy:
@@ -57,6 +60,8 @@ Resources:
         IdToken: minutes
         RefreshToken: days
 Outputs:
+  AccountAccess:
+    Value: email-code
   Issuer:
     Value: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
   ClientId:

@@ -40,6 +40,12 @@ test("guided sample supports all modes and preserves unsaved planner edits", t =
   next(); next(); next();
   assert.match(el("#tourCaption").textContent, /0 min sun · previously 60 min/);
   next(); next();
+  assert.equal(el("#tourProgress").value, 6);
+  assert.equal(el(".tourModes tbody").rows.length, 4);
+  assert.deepEqual(Array.from(el(".tourModes tbody").rows, row => row.cells[3].textContent),
+    ["37", "33", "52", "65"]);
+  assert.equal(window.document.querySelectorAll(".tourModes td:nth-child(2).tourBest").length, 3);
+  next();
   for (let i = 1; i <= 4; i++) {
     const option = el("#tourFocus label:nth-child(" + i + ")");
     option.querySelector("input").click();
@@ -48,12 +54,12 @@ test("guided sample supports all modes and preserves unsaved planner edits", t =
     next();
     assert.equal(el(".tourFamily").children.length, 5);
     next();
-    assert.equal(el("#tourProgress").value, 9);
+    assert.equal(el("#tourProgress").value, 10);
     assert.match(el(".tourComparison").textContent, /Guests seated100105/);
     assert.match(el(".tourComparison").textContent, /Accessible seats5\/56\/6/);
     if (i < 4) {
       click("tourBack"); click("tourBack"); click("tourBack");
-      assert.equal(el("#tourProgress").value, 6);
+      assert.equal(el("#tourProgress").value, 7);
     }
   }
   next();

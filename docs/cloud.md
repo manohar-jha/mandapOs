@@ -81,8 +81,14 @@ aws cloudformation deploy --stack-name mandapos-identity --region ap-south-1 \
 ```
 
 Expect a Cognito Lite pool, hosted domain, resource server and public code
-client. Registration is admin-only. Use two approved fictional test accounts,
-without outbound invitations. The account owner handles passwords privately.
+client. The identity update opens public self-registration with an email code
+and enables recovery through verified email. Check the change set for pool
+replacement and review delivery quotas before enabling public access. Keep
+the existing pool, domain and client. After updating the identity stack,
+rerun `node infra/outputs.js` and rebuild the hosted app. The `AccountAccess`
+output enables registration and recovery links only on updated deployments.
+Test registration and recovery with an inbox you control. Verify that signup
+collects email and that the code arrives. The account owner handles passwords privately.
 Verify discovery, callback, S256 PKCE, client ID, issuer, expiry and the
 mandapos/weddings access scope with an approved OAuth test client using the
 registered callback. Do not log tokens or paste authorization redirects.

@@ -3,6 +3,7 @@ import { solve } from "../solver/engine.js";
 import { venue } from "../venue/scene.js";
 import { seatPlayback } from "../venue/transitions.js";
 import { measure } from "./impact.js";
+import { scorePlan } from "./comparison.js";
 import { lateFamily, completePlan } from "./rsvp.js";
 import { defaults } from "./planner.js";
 
@@ -24,12 +25,13 @@ function scenario() {
     if (!cache.has(key)) {
       const previousAssignments = includeFamily ? plan(mode, false).seats : start;
       const people = includeFamily ? everyone : guests;
-      const { assignments: seats } = solve({
+      const input = {
         guests: people, tables, mode, sunMinutesByTable: noon, previousAssignments,
-      });
+      };
+      const { assignments: seats } = solve(input);
       if (!completePlan(people, seats)) throw Error("Incomplete sample plan");
-      const moved = guests.filter(g => seats[g.id] !== previousAssignments[g.id]).length;
-      cache.set(key, { seats, moved, stats: measure(people, seats, noon) });
+      const stats = scorePlan(input, seats);
+      cache.set(key, { seats, moved: stats.moved, stats });
     }
     return cache.get(key);
   }
@@ -49,7 +51,8 @@ export function guidedTour() {
     ["Follow the sunlight", "Select any numbered table to see its estimated minutes of direct sun over the next hour. Guests who prefer sun need at least 30 minutes.", "Meet Dadi"],
     ["A sunny seat for Dadi", "Dadi and Dada both prefer sunlight. Dadi also needs a designated accessible seat. What happens if the baraat is late?", "Delay 90 min"],
     ["The shadows move", "It’s now 12:30 PM. The guests haven’t moved, but the sunlight has. Look at the change at Dadi’s table.", "Check impact"],
-    ["Who lost their light?", "The same seats now meet fewer sunlight and shade preferences. This score only counts guests who chose a preference.", "Choose mode"],
+    ["Who lost their light?", "The same seats now meet fewer sunlight and shade preferences. This score only counts guests who chose a preference.", "Compare modes"],
+    ["Compare four plans", "", "Choose mode"],
     ["What matters most?", "Choose a priority for the new plan. Every mode checks capacity, accessible seats and guest separation rules.", "Optimize"],
     ["Review the new plan", "", "Add 5 guests"],
     ["A last-minute RSVP", "", "See impact"],
@@ -71,6 +74,34 @@ export function guidedTour() {
       rows.map(([name, a, b]) => `<div><span>${name}</span><b>${a}</b><b>${b}</b></div>`).join("") + "</div>";
   }
 
+  function compareModes() {
+    const rows = modes.map(m => ({ name: m.name, ...demo.plan(m.value, false).stats }));
+    const fields = ["met", "average", "moved", "together"];
+    const best = fields.map(field => (field === "moved" ? Math.min : Math.max)(...rows.map(r => r[field])));
+    const grid = document.createElement("table");
+    grid.className = "tourModes";
+    grid.innerHTML = '<thead><tr><th>Mode</th><th>Light</th><th>Avg min</th><th>Moved</th><th>Families</th></tr></thead>';
+    const body = grid.createTBody();
+    for (const row of rows) {
+      const tr = body.insertRow();
+      const name = document.createElement("th");
+      name.scope = "row";
+      name.textContent = row.name;
+      tr.append(name);
+      fields.forEach((field, i) => {
+        const cell = tr.insertCell();
+        cell.textContent = field === "average" ? row.average.toFixed(1) : row[field];
+        if (row[field] === best[i]) cell.className = "tourBest";
+      });
+    }
+    focus.append(grid);
+    const { total, groups, requests, matched } = rows[0];
+    return {
+      caption: `${total} light requests · ${groups} families · ${matched}/${requests} accessible seats`,
+      text: `Move as few as ${best[2]} guests or seat all ${best[3]} families together. Green highlights the best values. Avg min measures time in preferred sun or shade.`,
+    };
+  }
+
   function show(index) {
     playback.clear();
     step = index;
@@ -80,9 +111,9 @@ export function guidedTour() {
     let caption = "";
     $("tourTag").textContent = [
       "20 Dec · Rose Courtyard", "Pick a table", "Dadi & Dada · " + tableName(start.G001),
-      "+90 min · Baraat delayed", "", "", modeName,
+      "+90 min · Baraat delayed", "", "", "", modeName,
     ][step] || "";
-    scene.hidden = [4, 5, 7, 8].includes(step);
+    scene.hidden = [4, 5, 6, 8, 9].includes(step);
     focus.hidden = !scene.hidden;
     focus.replaceChildren();
     if (step === 4) {
@@ -91,6 +122,8 @@ export function guidedTour() {
       ).join("") + "</div>";
       caption = "Light preferences met · original seating";
     } else if (step === 5) {
+      ({ caption, text } = compareModes());
+    } else if (step === 6) {
       const options = document.createElement("fieldset");
       options.setAttribute("aria-label", "Tour seating priority");
       for (const m of modes) {
@@ -106,7 +139,7 @@ export function guidedTour() {
       }
       focus.append(options);
       caption = "Choose a mode for the sample wedding";
-    } else if (step === 7) {
+    } else if (step === 8) {
       const { seats, moved } = demo.plan(mode, true);
       const count = new Set(demo.arrivals.map(g => seats[g.id])).size;
       focus.innerHTML = '<div class="tourFamily">' + demo.arrivals.map(g =>
@@ -116,7 +149,7 @@ export function guidedTour() {
         (count === 1 ? "They sit together." : "They sit across " + count + " tables.") +
         (moved === 1 ? " One guest changes tables." : " " + moved + " existing guests change tables.");
       caption = "105 guests · " + modeName;
-    } else if (step === 8) {
+    } else if (step === 9) {
       const { stats, seats } = demo.plan(mode, true);
       const moved = Object.keys(start).filter(id => seats[id] !== start[id]).length;
       comparison([
@@ -129,13 +162,13 @@ export function guidedTour() {
       text = `${before.seated - moved} guests kept their original tables and five joined. Both columns use the delayed start time. Finish to return to your plan.`;
     } else {
       let id = start.G001;
-      if (step === 6) {
+      if (step === 7) {
         const { seats, stats, moved } = demo.plan(mode, false);
         id = seats.G001;
         text = `${modeName} meets ${stats.met} of ${stats.total} light preferences. ${moved} guests change tables. Dadi gets ${noon[id]} minutes of sun at ${tableName(id)}. Now the Iyers call.`;
       }
       highlight(id);
-      if (step === 6) playback.show(demo.guests, start, demo.plan(mode, false).seats);
+      if (step === 7) playback.show(demo.guests, start, demo.plan(mode, false).seats);
     }
     if (caption) $("tourCaption").textContent = caption;
     $("tourClock").textContent = step < 3 ? "11:00 AM IST" : "12:30 PM IST";

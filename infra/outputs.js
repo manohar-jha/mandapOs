@@ -24,6 +24,7 @@ if (params.EnableWeddingStorage !== "true" || params.JwtIssuer !== id.Issuer ||
 const settings = {
   PlannerUrl:app.PlannerUrl, StorageUrl:app.StorageUrl, Callback:id.Callback,
   ClientId:id.ClientId, OAuthOrigin:id.OAuthOrigin, Issuer:id.Issuer,
+  AccountAccess:id.AccountAccess,
 };
 const config = publicConfig(settings);
 writeFileSync(".env.public-outputs.json",JSON.stringify(settings,null,2)+"\n");

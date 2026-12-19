@@ -1877,6 +1877,43 @@ html:has(#tour[open]) { overflow: hidden; }
 }
 @media print { .seatMotion, .moveBar { display: none; } }
 
+.tourModes {
+  table-layout: fixed;
+  white-space: normal;
+  background: #fffefa;
+  border-radius: 12px;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+.tourModes th, .tourModes td { position: static; text-align: center; padding: 13px 4px; font-size: 13px; }
+.tourModes th:first-child { width: 31%; text-align: left; padding-left: 12px; }
+.tourModes tbody th { background: none; }
+.tourModes thead th { color: white; background: #671c38; }
+.tourModes tr:last-child > * { border-bottom: none; }
+.tourBest { color: #125743; background: #e5f3e9; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1080px) {
+  #tourFocus:has(.tourModes) { padding: 8px; }
+  .tourModes th, .tourModes td { padding: 8px 1px; font-size: 12px; }
+  .tourModes th:first-child { padding-left: 5px; }
+}
+@media (max-width: 415px) {
+  .tourModes th, .tourModes td { padding: 5px 1px; font-size: 11px; }
+  .tourModes th:first-child { width: 33%; }
+  .tourModes thead th { font-size: 10px; }
+  #tourFocus:has(.tourModes) + #tourCaption { font-size: 11px; }
+}
+
+#accountDialog { width: min(440px, 94vw); }
+#accountDialog h2 { color: #621a37; font-size: 28px; }
+#accountClose { border-radius: 50%; min-height: 36px; width: 36px; padding: 0; }
+#accountChoices { display: flex; gap: 8px; flex-wrap: wrap; }
+#accountChoices button { flex: 1 0 auto; font-size: 13px; padding-inline: 12px; }
+#accountHint { font-size: 13px; color: #66544e; margin: 16px 0 4px; }
+#accountMessage { background: #fcf1df; padding: 12px; border-radius: 10px; font-size: 13px; }
+#accountMessage:empty { display: none; }
+#startRecovery { min-height: 36px; text-decoration: underline; }
+#stayGuest, #storageAccount { width: 100%; margin-top: 14px; }
+
 /* Side-by-side proposals share the same baseline and scales. */
 .modeBar {
   display: grid;

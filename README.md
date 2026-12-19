@@ -8,7 +8,7 @@
 
 ## Take the guided tour
 
-Select **Guided tour** beside the wedding status. Explore a table, delay the baraat, choose a seating priority and seat five late arrivals. The final comparison uses the same 12:30 PM forecast for both plans. The tour runs the seating solver locally on a separate sample. Skip, restart or finish without changing your wedding or saving any tour data.
+Select **Guided tour** beside the wedding status. Explore a table, delay the baraat, compare four plans at step 6, choose a priority at step 7 and watch seat changes at step 8. Seat five late arrivals and compare the results at 12:30 PM. The ten-step tour runs locally on a separate sample. Skip, restart or finish without changing your wedding or saving any tour data.
 
 ## Try the 90-minute delay
 
@@ -55,7 +55,13 @@ Choose a seating mode and select **Last-minute RSVP**. Preview five fictional Iy
 - **Create** a wedding with a date, start time and city. Delhi, Jaipur and Lucknow share the Rose Courtyard layout. All times are IST.
 - **Import** the template from Guests. Use IDs such as `G001`, a preference of `sun`, `shade` or `any`, and `true` or `false` for accessible seating. Separate guest IDs in `keepApartFrom` with a pipe. Preview errors before replacing the guest list. Confirming an import clears old assignments.
 - **Review** individual explanations in Impact, filter by guest and print the comparison. CSV export contains the current seating report. The priority selection lasts for the session.
-- **Save** a browser copy on the same device and origin, or use invite-only cloud storage. If a save conflicts with a newer version, keep a browser copy before reopening the server record.
+- **Save** a browser copy on the same device and origin, or use private cloud storage. If a save conflicts with a newer version, keep a browser copy before reopening the server record.
+
+### Account access
+
+Guests can plan, compare, export and save in their current browser. Cloud storage uses a separate MandapOS account. Select **Weddings → Sign in** to access it. You can also start from **Save** or **Open**.
+
+On deployments with self-registration enabled, select **Create account**, choose a username and verify your email in the Cognito window. Sign in with that username. **Forgot password?** uses your verified email. Keep passwords and verification codes in the Cognito window. Older deployments with invitation-only accounts show the guest option and sign-in only.
 
 > Use fictional guests only. The public planner works without an account. Browser storage availability depends on device settings.
 

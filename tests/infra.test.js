@@ -327,7 +327,11 @@ test("private API scopes, CORS and Cognito code client agree", () => {
   assert.deepEqual(api.CorsConfiguration.AllowHeaders, ["Authorization","Content-Type"]);
   const id = parse(readFileSync("infra/identity.yaml","utf8"), {customTags:tags}).Resources;
   const client = id.BrowserClient.Properties;
-  assert.equal(id.Pool.Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly,true);
+  assert.equal(id.Pool.Properties.AdminCreateUserConfig.AllowAdminCreateUserOnly,false);
+  assert.deepEqual(id.Pool.Properties.AutoVerifiedAttributes, ["email"]);
+  assert.deepEqual(id.Pool.Properties.AccountRecoverySetting.RecoveryMechanisms,
+    [{Name: "verified_email", Priority: 1}]);
+  assert.equal(client.PreventUserExistenceErrors, "ENABLED");
   assert.equal(client.GenerateSecret,false);
   assert.deepEqual(client.CallbackURLs,[{Ref:"PlannerUrl"}]);
   assert.deepEqual(client.AllowedOAuthFlows,["code"]);
@@ -336,7 +340,7 @@ test("private API scopes, CORS and Cognito code client agree", () => {
   assert.deepEqual(client.AllowedOAuthScopes,["openid",scope]);
 });
 
-test("hosted build includes only validated public settings, leaving offline build unchanged", t => {
+test("hosted build exposes account choices and keeps offline settings separate", async t => {
   const dir = mkdtempSync(join(tmpdir(),"mandapos-hosted-"));
   t.after(() => rmSync(dir,{recursive:true,force:true}));
   const fixture = {
@@ -347,6 +351,10 @@ test("hosted build includes only validated public settings, leaving offline buil
     Unrelated:"never-include-this-setting",
   };
   fixture.Callback = fixture.PlannerUrl;
+  assert.equal(publicConfig(fixture).signupUrl, undefined);
+  fixture.AccountAccess = "email-code";
+  assert.equal(publicConfig(fixture).signupUrl, fixture.OAuthOrigin + "/signup");
+  assert.equal(publicConfig(fixture).recoveryUrl, fixture.OAuthOrigin + "/forgotPassword");
   for (const bad of [{Callback:"https://evil.example/"},{ClientId:"x?y"},{StorageUrl:fixture.StorageUrl+"/path"},
     {OAuthOrigin:"https://evil.example"},{Issuer:"https://evil.example"}])
     assert.throws(()=>publicConfig({...fixture,...bad}));
@@ -358,6 +366,54 @@ test("hosted build includes only validated public settings, leaving offline buil
   for (const value of Object.values(publicConfig(fixture))) assert.ok(html.includes(value));
   assert.ok(!html.includes(fixture.Unrelated));
   assert.ok(!readFileSync("dist/index.html","utf8").includes(fixture.ClientId));
+  const {window} = new JSDOM(html, {
+    runScripts: "outside-only", url:fixture.PlannerUrl, virtualConsole:new VirtualConsole(),
+  });
+  t.after(() => window.close());
+  window.ResizeObserver = class { observe() {} };
+  window.HTMLCanvasElement.prototype.getContext = () => null;
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new window.Event("close"));
+  };
+  window.TextEncoder = TextEncoder;
+  Object.defineProperty(window, "crypto", { value: globalThis.crypto });
+  const el = id => window.document.getElementById(id);
+  window.eval(window.document.querySelector("script").textContent);
+  el("later").click();
+  el("account").click();
+  assert.ok(el("accountDialog").open);
+  assert.equal(el("startSignup").hidden, false);
+  assert.equal(el("startRecovery").hidden, false);
+  window.open = () => null;
+  await el("startLogin").onclick();
+  assert.match(el("accountMessage").textContent, /Allow pop-ups/);
+  el("stayGuest").click();
+  assert.equal(el("accountDialog").open, false);
+  el("store").click();
+  el("storageAccount").click();
+  for (const [id, path] of [["startSignup","/signup"],["startRecovery","/forgotPassword"],["startLogin","/oauth2/authorize"]]) {
+    let target;
+    const popup = {close(){}, location:{replace(url){
+      target = new URL(url);
+      window.dispatchEvent(new window.MessageEvent("message", {
+        origin:window.location.origin, source:popup, data:{state:target.searchParams.get("state"),code:null},
+      }));
+    }}};
+    window.open = () => popup;
+    await el(id).onclick();
+    assert.equal(target.origin, fixture.OAuthOrigin);
+    assert.equal(target.pathname, path);
+    assert.equal(target.searchParams.get("code_challenge_method"), "S256");
+    assert.equal(target.searchParams.get("redirect_uri"), fixture.PlannerUrl);
+    assert.match(el("accountMessage").textContent, /still a guest/);
+  }
+  el("stayGuest").click();
+  assert.ok(el("local"));
+  assert.equal(el("network"), null);
+  assert.equal(el("range").value, "675");
+  assert.equal(el("status").textContent, "Unsaved changes");
 });
 
 test("stack handoff checks issuer and audience and exports public fields only", t => {
