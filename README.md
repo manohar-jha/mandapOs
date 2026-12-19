@@ -32,8 +32,6 @@ At the delayed start, only **31 of 64** guests with a light preference get their
 
 Each row starts from the same 100 guests and 12 tables in a fictional Delhi courtyard on 20 December 2026. All four plans satisfy **5 of 5** designated accessible seat requests. A family counts as together when all members of a group of two or more share a table.
 
-[Earlier narrated walkthrough](demo/MandapOS-Impact.mp4) · [Captioned demo](demo/MandapOS-Demo.mp4). The videos predate the four-mode selector. The narrated version uses a synthetic voice and shows the earlier 40-move result.
-
 ### Compare all four modes
 
 Choose **Delay 90 min** and then **Compare modes**. Each plan starts from the same seats, guest list and forecast. Stars mark the best results where the modes differ, including ties. Average minutes measure time in each guest’s preferred sun or shade over the next hour. Newly seated guests are excluded from table changes.
