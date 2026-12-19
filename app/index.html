@@ -22,6 +22,12 @@
 <div><h1>Aarav <i>&amp;</i> Meera</h1><div class="metadata">@CalendarDays <span id="dateLabel">20 Dec 2026</span> <em></em> @MapPin Rose Courtyard, <span id="cityLabel">Delhi</span></div></div>
 <div class="actions"><button id="delay">@Clock3 Delay 90 min</button><button class="primary" id="opt">@Sparkles Optimize seating</button></div>
 </section>
+<div id="priorities" role="radiogroup" aria-label="Optimization mode">
+<label><input type="radio" name="priority" value="balanced" checked><span>@Scale <b>Balanced</b><small>Weigh all priorities</small></span></label>
+<label><input type="radio" name="priority" value="minimumDisruption"><span>@Armchair <b>Minimum disruption</b><small>Move fewer guests</small></span></label>
+<label><input type="radio" name="priority" value="maximumComfort"><span>@Sun <b>Maximum comfort</b><small>More preferred light</small></span></label>
+<label><input type="radio" name="priority" value="familyFirst"><span>@Users <b>Family first</b><small>Keep families together</small></span></label>
+</div>
 <div id="alert" hidden></div>
 <section id="venue" class="grid">
 <div class="card map">

@@ -141,6 +141,7 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   const html = readFileSync("dist/index.html", "utf8");
   // Synthetic document with no HTTP origin or external resource loading.
   const { window } = new JSDOM(html, { runScripts: "outside-only", virtualConsole: console });
+  window.scrollTo = () => {}; // jsdom has no viewport for tab navigation.
   t.after(() => window.close());
   const doc = window.document;
   const byId = id => doc.getElementById(id);
@@ -170,8 +171,26 @@ test("standalone HTML reviews offline, exports applied seats and restores a brow
   assert.ok(byId("scene").classList.contains("flat"));
   assert.match(byId("info").textContent, /Table 07.*60 min sun.*Dadi Sharma/s);
   click("delay");
+  doc.querySelector('nav [data-page="impact"]').click();
+  for (const [mode, moved, together, met] of [
+    ["minimumDisruption", 33, 4, 64],
+    ["maximumComfort", 52, 5, 64],
+    ["familyFirst", 65, 20, 62],
+    ["balanced", 37, 7, 64],
+  ]) {
+    const radio = doc.querySelector('#priorities input[value="' + mode + '"]');
+    radio.click();
+    const stats = Array.from(doc.querySelectorAll(".metrics section strong"), el => el.textContent);
+    assert.deepEqual(stats, [met + " of 64", String(moved), "5 / 5", together + " / 20"]);
+    click("opt");
+    assert.equal(byId("content").querySelector(".strategy").textContent,
+      radio.labels[0].querySelector("b").textContent);
+    assert.ok(byId("content").textContent.includes(moved + " guests change tables"));
+    click("cancel");
+  }
+  doc.querySelector('nav [data-page="venue"]').click();
   click("opt");
-  assert.match(byId("content").textContent, /64 of 64.*40 guests change tables/s);
+  assert.match(byId("content").textContent, /Balanced.*64 of 64.*37 guests change tables/s);
   click("cancel");
   assert.match(byId("info").textContent, /Table 07.*0 min sun.*Dadi Sharma/s);
   click("export");
