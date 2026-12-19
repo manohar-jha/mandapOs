@@ -17,7 +17,7 @@ function readStack(name) {
   };
 }
 const {outputs:app,params} = readStack("mandapos-demo");
-const {outputs:id} = readStack("mandapos-identity");
+const {outputs:id} = readStack("mandapos-identity-email");
 if (params.EnableWeddingStorage !== "true" || params.JwtIssuer !== id.Issuer ||
     params.JwtAudience !== id.ClientId)
   throw Error("The gateway parameters must match the approved identity stack.");
