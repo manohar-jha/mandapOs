@@ -84,8 +84,8 @@ export function sample() {
     id: "G" + String(i + 1).padStart(3, "0"),
     name:
       [
-        "Dadi Sharma",
-        "Dada Sharma",
+        "Dadi",
+        "Dada",
         "Priya Sharma",
         "Nikhil Sharma",
         "Diya Sharma",
