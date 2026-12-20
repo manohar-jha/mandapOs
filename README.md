@@ -2,7 +2,7 @@
 
 **Sunlight-aware seating for winter weddings in India.** See how a delay changes the light at each table, compare seating plans and review every guest move before applying it.
 
-[**Open the live planner**](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/) · [**Watch the 2:55 demo on YouTube**](https://youtu.be/OTM6P-9WV-Y) · [Try the delay](#try-the-90-minute-delay) · [AWS architecture](#aws-architecture) · [Run locally](#run-locally)
+[**Open the live planner**](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/) · [**Watch the 2:55 demo on YouTube**](https://youtu.be/TNPwpUVHQGQ) · [Try the delay](#try-the-90-minute-delay) · [AWS architecture](#aws-architecture) · [Run locally](#run-locally)
 
 [![MandapOS showing Rose Courtyard at 11 AM, four seating priorities and the sunlight forecast for Table 07](docs/venue.jpg)](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/)
 
