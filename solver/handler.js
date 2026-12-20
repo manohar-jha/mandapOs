@@ -12,10 +12,10 @@ const reply = (statusCode, data) => ({
   body: JSON.stringify(data),
 });
 function parseBody(event) {
-  if (typeof event.body !== "string" || event.body.length > 86000)
+  if (typeof event.body !== "string" || event.body.length > 350000)
     throw new StorageError(400);
   const bytes = Buffer.from(event.body, event.isBase64Encoded ? "base64" : "utf8");
-  if (bytes.length > 64000) throw new StorageError(413);
+  if (bytes.length > 262144) throw new StorageError(413);
   try {
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch {

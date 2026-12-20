@@ -1,5 +1,5 @@
 import { storageRequest } from "./access.js";
-import { tables, cities, forecast } from "../shared/wedding.js";
+import { getVenue, tables, cities, forecast } from "../shared/wedding.js";
 export { cities, forecast as estimate };
 export const defaults = {
   coupleNames: "Aarav & Meera",
@@ -13,13 +13,15 @@ export const header =
 export const template =
   header +
   '\r\nG001,"Sharma, Asha",Sharma,sun,true,G002\r\nG002,Raj Rao,Rao,shade,false,\r\n';
-export function validate(list) {
+export function validate(list, seating = tables) {
   const errors = [],
     ids = new Set(list.map((g) => g.id)),
     seen = new Set();
-  if (list.length > 120) errors.push("Maximum capacity is 120 guests.");
-  if (list.filter((g) => g.needsAccessibleSeat === true).length > 10)
-    errors.push("Only 10 accessible seats available.");
+  const capacity = seating.reduce((n,t) => n + t.capacity, 0);
+  const accessible = seating.reduce((n,t) => n + t.accessibleSeats, 0);
+  if (list.length > capacity) errors.push("Maximum capacity is " + capacity + " guests.");
+  if (list.filter((g) => g.needsAccessibleSeat === true).length > accessible)
+    errors.push("Only " + accessible + " accessible seats available.");
   list.forEach((g, i) => {
     const err = (m) => errors.push("Row " + (i + 2) + " — " + m);
     if (typeof g.id !== "string" || !/^G\d{3}$/.test(g.id) || seen.has(g.id))
@@ -39,14 +41,14 @@ export function validate(list) {
     if (typeof g.needsAccessibleSeat !== "boolean")
       err("Use true or false for accessibility.");
     if (
-      !Array.isArray(g.keepApartFrom) ||
+      !Array.isArray(g.keepApartFrom) || g.keepApartFrom.length > 120 ||
       g.keepApartFrom.some((id) => !ids.has(id) || id === g.id)
     )
       err("A separation ID is missing or refers to this guest.");
   });
   return errors;
 }
-export function preview(text) {
+export function preview(text, seating = tables) {
   const rows = [],
     errors = [],
     fail = (m) => ({ errors: [m], list: [] });
@@ -97,7 +99,7 @@ export function preview(text) {
       };
     },
   );
-  return { list, errors: errors.concat(validate(list)) };
+  return { list, errors: errors.concat(validate(list, seating)) };
 }
 
 export function validDoc(w) {
@@ -109,7 +111,7 @@ export function validDoc(w) {
     !!w.coupleNames.trim() &&
     w.coupleNames.length <= 60 &&
     Object.hasOwn(cities, w.city) &&
-    w.venueId === "courtyard" &&
+    ["courtyard", "grand"].includes(w.venueId) &&
     Number.isInteger(w.version) &&
     w.version >= 0 &&
     /^\d{4}-\d\d-\d\d$/.test(w.date) &&
@@ -120,13 +122,13 @@ export function validDoc(w) {
     w.startMin <= 960 &&
     w.startMin % 15 === 0 &&
     Array.isArray(w.guests) &&
-    !validate(w.guests).length &&
+    !validate(w.guests, getVenue(w.venueId).tables).length &&
     w.assignments &&
     typeof w.assignments === "object" &&
     !Array.isArray(w.assignments) &&
     Object.entries(w.assignments).every(
       ([id, t]) =>
-        w.guests.some((g) => g.id === id) && tables.some((x) => x.id === t),
+        w.guests.some((g) => g.id === id) && getVenue(w.venueId).tables.some((x) => x.id === t),
     )
   );
 }

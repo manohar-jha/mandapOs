@@ -2034,3 +2034,5 @@ html:has(#tour[open]) { overflow: hidden; }
   .compareName small { display: block; margin: 2px 0 0; }
 }
 @media print { .modeBar { display: none; } }
+
+#scene.grand .pin { width: clamp(21px, 3vw, 30px); height: clamp(21px, 3vw, 30px); font-size: 11px; padding: 0; }

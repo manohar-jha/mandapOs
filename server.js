@@ -19,7 +19,7 @@ export function demoServer(repo = localRepository()) {
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 64000) return res.writeHead(413).end();
+        if (size > 262144) return res.writeHead(413).end();
         chunks.push(chunk);
       }
       const event = {

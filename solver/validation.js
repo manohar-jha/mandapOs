@@ -5,7 +5,7 @@ export const label = (value, max) =>
   typeof value === "string" && value.length <= max && !!value.trim();
 
 export function validGuests(guests) {
-  if (!Array.isArray(guests) || guests.length > 120) return false;
+  if (!Array.isArray(guests) || guests.length > 500) return false;
   const ids = new Set(guests.map(g => g?.id));
   return ids.size === guests.length && guests.every(g =>
     record(g) && typeof g.id === "string" && /^G\d{3}$/.test(g.id) &&

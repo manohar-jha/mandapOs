@@ -1,4 +1,4 @@
-import { tables } from "../shared/wedding.js";
+import { tables as standard } from "../shared/wedding.js";
 
 const party = [
   ["Kavita", "sun", true],
@@ -9,7 +9,7 @@ const party = [
 ];
 
 // Generate a separate party without changing the current wedding.
-export function lateFamily(guests) {
+export function lateFamily(guests, tables = standard) {
   const free = tables.reduce((n, t) => n + t.capacity, 0) - guests.length;
   if (free < party.length)
     return { error: `The family needs five seats. Only ${free} remain in this venue.` };
@@ -32,7 +32,7 @@ export function lateFamily(guests) {
   return { arrivals };
 }
 
-export function completePlan(guests, next) {
+export function completePlan(guests, next, tables = standard) {
   if (!next || Object.keys(next).length !== guests.length) return false;
   const occupancy = new Map(tables.map(t => [t.id, { ...t }]));
   for (const g of guests) {

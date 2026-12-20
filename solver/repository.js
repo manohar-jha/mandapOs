@@ -30,7 +30,7 @@ function validate(w) {
     throw new StorageError(400);
   }
   const { tables } = getVenue(venueId);
-  check(validGuests(guests) && validReferences(assignments, guests, tables));
+  check(validGuests(guests) && guests.length <= tables.reduce((n,t) => n + t.capacity, 0) && validReferences(assignments, guests, tables));
   const data = { id, coupleNames, date, city, startMin, venueId, guests, assignments, version };
   check(Object.keys(w).every(key => Object.hasOwn(data, key)));
   for (const g of guests) {

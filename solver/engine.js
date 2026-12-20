@@ -1,4 +1,4 @@
-// Small-venue heuristic. Enforce feasibility at each move, then improve by
+// Seating heuristic. Enforce feasibility at each move, then improve by
 // swapping seats until no tested pair can improve the objective.
 import { record, validGuests, validReferences } from "./validation.js";
 import { refine, validMode } from "./groups.js";
@@ -16,7 +16,7 @@ export function solve(input) {
     !record(light) ||
     !Array.isArray(tables) ||
     !tables.length ||
-    tables.length > 12 ||
+    tables.length > 50 ||
     new Set(tables.map((t) => t?.id)).size !== tables.length ||
     tables.some(
       (t) =>
@@ -79,12 +79,17 @@ export function solve(input) {
     Number(g.needsAccessibleSeat) * 1000 +
     g.keepApartFrom.length * 2 +
     Number(g.sunPreference !== "any");
+  const large = seats.length > 12;
   for (const g of [...guests].sort((a, b) => priority(b) - priority(a))) {
-    const t = seats
-      .filter((t) => allowed(g, t))
-      .sort(
-        (a, b) => value(g, b) - value(g, a) || a.group.length - b.group.length,
-      )[0];
+    let t, best = -Infinity;
+    for (const candidate of seats) {
+      if (!allowed(g, candidate)) continue;
+      const score = value(g, candidate);
+      if (score > best || (score === best && candidate.group.length < t.group.length)) {
+        best = score;
+        t = candidate;
+      }
+    }
     if (!t)
       return invalid(
         "Could not fit " +
@@ -93,7 +98,8 @@ export function solve(input) {
       );
     t.group.push(g);
   }
-  for (let pass = 0; pass < 8; pass++) {
+  // Large plans use the mode-specific group search directly.
+  for (let pass = 0; !large && pass < 8; pass++) {
     let changed = false;
     for (let i = 0; i < seats.length; i++)
       for (let j = i + 1; j < seats.length; j++) {
@@ -128,8 +134,8 @@ export function solve(input) {
       }
     if (!changed) break;
   }
-  const plan = input.mode !== undefined || Object.keys(old).length
-    ? refine(seats, guests, old, light, input.mode) : seats;
+  const plan = large || input.mode !== undefined || Object.keys(old).length
+    ? refine(seats, guests, old, light, input.mode ?? (large ? "balanced" : undefined)) : seats;
   const assignments = Object.fromEntries(
     plan.flatMap((t) => t.group.map((g) => [g.id, t.id])),
   );

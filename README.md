@@ -6,6 +6,14 @@
 
 [![MandapOS showing Rose Courtyard at 11 AM, four seating priorities and the sunlight forecast for Table 07](docs/venue.jpg)](https://9m3g5byc8e.execute-api.ap-south-1.amazonaws.com/)
 
+## Try a 400-guest wedding
+
+Open **Weddings → Create wedding → Try Grand Courtyard with 400 sample guests**. Save any current edits first. This opens a separate fictional Delhi wedding with 80 family groups. Apply **Delay 90 min**, compare the four modes, review a proposal, then try **Last-minute RSVP**.
+
+For your own fictional list, choose **Grand Courtyard** in the creation form before importing the CSV. Its 50 tables seat ten each, with 40 designated accessible places included in the 500 seats. Keep five seats and one accessible place free to try the RSVP scenario. Rose Courtyard and the guided tour retain their original layout.
+
+Run `node solver/benchmark-large.js` for the [400 and 500 guest benchmark](docs/large-weddings.md).
+
 ## Take the guided tour
 
 Select **Guided tour** beside the wedding status. Explore a table, delay the baraat, compare four plans at step 6, choose a priority at step 7 and watch seat changes at step 8. Seat five late arrivals and compare the results at 12:30 PM. The ten-step tour runs locally on a separate sample. Skip, restart or finish without changing your wedding or saving any tour data.
@@ -50,7 +58,7 @@ Choose a seating mode and select **Last-minute RSVP**. Preview five fictional Iy
 
 ## Plan a wedding
 
-- **Create** a wedding with a date, start time and city. Delhi, Jaipur and Lucknow share the Rose Courtyard layout. All times are IST.
+- **Create** a wedding with a date, start time and city. Choose Rose Courtyard or Grand Courtyard in Delhi, Jaipur or Lucknow. All times are IST.
 - **Import** the template from Guests. Use IDs such as `G001`, a preference of `sun`, `shade` or `any`, and `true` or `false` for accessible seating. Separate guest IDs in `keepApartFrom` with a pipe. Preview errors before replacing the guest list. Confirming an import clears old assignments.
 - **Review** individual explanations in Impact, filter by guest and print the comparison. CSV export contains the current seating report. The priority selection lasts for the session.
 - **Save** a browser copy on the same device and origin, or use private cloud storage. If a save conflicts with a newer version, keep a browser copy before reopening the server record.
