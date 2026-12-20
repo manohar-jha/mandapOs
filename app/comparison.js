@@ -4,8 +4,8 @@ import { completePlan } from "./rsvp.js";
 
 // Each candidate starts from the same seats, even when a previous plan was applied.
 export function scorePlan(input, seats) {
-  const { guests, previousAssignments: before, sunMinutesByTable: light } = input;
-  const stats = measure(guests, seats, light);
+  const { guests, previousAssignments: before = {}, sunMinutesByTable: light } = input;
+  const stats = measure(guests, seats, light, input.tables);
   let moved = 0, minutes = 0, preferences = 0;
   for (const g of guests) {
     const id = seats[g.id];
@@ -20,7 +20,7 @@ export function scorePlan(input, seats) {
 
 export function candidate(input, mode) {
   const result = solve({ ...input, mode });
-  if (result.warnings?.length || !completePlan(input.guests, result.assignments))
+  if (result.warnings?.length || !completePlan(input.guests, result.assignments, input.tables))
     return { mode, error: result.warnings?.[0] || "No complete seating plan found." };
   return { mode, result, stats: scorePlan(input, result.assignments) };
 }

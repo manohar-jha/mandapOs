@@ -97,11 +97,18 @@ export function refine(seats, guests, old, light, mode) {
     }));
   }
 
+  const large = seats.length > 12;
+  function total(plan) {
+    return plan.reduce((sum,t) => sum + score(t,t.group), 0);
+  }
   function improve(plan) {
-    for (let pass = 0; pass < 6; pass++) {
+    for (let pass = 0; pass < (large ? 3 : 6); pass++) {
       let changed = false;
       for (let i = 0; i < plan.length; i++) {
-        for (const b of plan.slice(i + 1)) {
+        for (let j = i + 1; j < plan.length; j++) {
+          const b = plan[j];
+          // Rotate neighbourhoods for larger venues to bound pair search.
+          if (large && (i + j) % 3 !== pass) continue;
           const a = plan[i], left = options(a), right = options(b);
           let best = score(a, a.group) + score(b, b.group), swap;
           for (const p of left) for (const q of right) {
@@ -118,21 +125,22 @@ export function refine(seats, guests, old, light, mode) {
           }
         }
       }
-      if (!changed) break;
+      if (!large && !changed) break;
     }
-    return plan.reduce((sum, t) => sum + score(t, t.group), 0);
+    return total(plan);
   }
 
-  let best = seats, value = improve(seats);
+  let best = seats, value = large ? total(seats) : improve(seats);
   if (!compatible) {
     const current = seats.map(t => ({ ...t, group: guests.filter(g => old[g.id] === t.id) }));
     const valid = guests.every(g => old[g.id]) &&
       current.every(t => Number.isFinite(score(t, t.group)));
     for (const plan of [seed(true), seed(false), valid && current]) {
       if (!plan) continue;
-      const candidate = improve(plan);
+      const candidate = large ? total(plan) : improve(plan);
       if (candidate > value) { best = plan; value = candidate; }
     }
   }
+  if (large) improve(best);
   return best;
 }

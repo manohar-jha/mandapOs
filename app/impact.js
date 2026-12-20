@@ -1,6 +1,6 @@
-import { tables } from "../shared/wedding.js";
+import { tables as standard } from "../shared/wedding.js";
 import { solve } from "../solver/engine.js";
-export function measure(guests, assign, light) {
+export function measure(guests, assign, light, tables = standard) {
   const families = new Map(),
     occupancy = {},
     access = {};
@@ -50,7 +50,7 @@ export function measure(guests, assign, light) {
   };
 }
 const pct = (a, b) => (b ? Math.round((a * 100) / b) : 0);
-export function dashboard({ guests, assign, light, last, clock, esc, mode, modeLabel }) {
+export function dashboard({ tables = standard, guests, assign, light, last, clock, esc, mode, modeLabel }) {
   if (!guests.length)
     return '<div class="card blank"><h2>Start with your guest list</h2><p>Add guests and light preferences to compare seating plans.</p><button data-page="guests">Go to guests →</button></div>';
   const result =
@@ -65,8 +65,8 @@ export function dashboard({ guests, assign, light, last, clock, esc, mode, modeL
   const blocked = result.warnings?.[0];
   const before = last?.before || assign,
     after = blocked ? assign : result.assignments;
-  const a = measure(last?.beforeGuests ?? guests, before, light),
-    b = measure(guests, after, light);
+  const a = measure(last?.beforeGuests ?? guests, before, light, tables),
+    b = measure(guests, after, light, tables);
   const moved = guests.filter(
     (g) => before[g.id] && before[g.id] !== after[g.id],
   );

@@ -1,5 +1,5 @@
 import * as T from "three";
-import { tables, buildings, sun, lit, solarSettings } from "../shared/wedding.js";
+import { getVenue, sun, lit, solarSettings } from "../shared/wedding.js";
 export function venue(host, select) {
   const canvas = document.createElement("canvas");
   host.prepend(canvas);
@@ -17,7 +17,9 @@ export function venue(host, select) {
     drag,
     panX = 0,
     panY = 0;
-  const marks = tables.map((t) => {
+  let { tables, buildings } = getVenue();
+  const layouts = new Map();
+  function addPin(t) {
     let b = document.createElement("button");
     b.className = "pin";
     b.setAttribute("aria-label", "Table " + Number(t.id.slice(1)));
@@ -25,7 +27,27 @@ export function venue(host, select) {
     b.onclick = () => select(t.id);
     host.appendChild(b);
     return b;
-  });
+  }
+  const marks = tables.map(addPin);
+  function switchLayout(id) {
+    ({ tables, buildings } = getVenue(id));
+    const large = id === "grand";
+    host.classList.toggle("grand", large);
+    while (marks.length > tables.length) marks.pop().remove();
+    while (marks.length < tables.length) marks.push(addPin(tables[marks.length]));
+    reset();
+    if (!gl) return;
+    if (!layouts.has(id)) {
+      const group = new T.Group();
+      construct(group, tables, buildings, large);
+      layouts.set(id, group);
+      scene.add(group);
+    }
+    for (const [key, group] of layouts) group.visible = key === id;
+    const radius = large ? 42 : 20;
+    Object.assign(light.shadow.camera, { left:-radius, right:radius, top:radius, bottom:-radius });
+    light.shadow.camera.updateProjectionMatrix();
+  }
   if (gl) {
     renderer = new T.WebGLRenderer({ canvas, context: gl, antialias: true });
     renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
@@ -46,13 +68,15 @@ export function venue(host, select) {
     light.shadow.mapSize.set(2048, 2048);
     light.shadow.normalBias = 0.025;
     light.shadow.bias = -0.00012;
-    construct(scene);
+    switchLayout("courtyard");
   }
   function render() {
     const w = host.clientWidth,
       h = host.clientHeight;
     if (!w || !h) return;
-    const height = Math.max(pitch > 1.3 ? 20.4 : 18.2, (28 * h) / w) / zoom,
+    const large = settings.venueId === "grand";
+    const height = (large ? Math.max(36, (64 * h) / w) :
+      Math.max(pitch > 1.3 ? 20.4 : 18.2, (28 * h) / w)) / zoom,
       width = (height * w) / h;
     host.querySelector(".compass svg").style.transform =
       "rotate(" + -angle + "rad)";
@@ -82,18 +106,18 @@ export function venue(host, select) {
       )
         renderer.setSize(w, h, false);
       renderer.render(scene, camera);
-    } else drawPlan(canvas, w, h, s);
+    } else drawPlan(canvas, w, h, s, tables, buildings, large);
     tables.forEach((t, i) => {
       const p = new T.Vector3(t.x, 1.05, t.z).project(camera);
       const b = marks[i];
-      let l = gl ? (1 + p.x) * 50 : 50 + t.x * 3.55,
-        top = gl ? (1 - p.y) * 50 : 53 + t.z * 5.4;
+      let l = gl ? (1 + p.x) * 50 : 50 + t.x * 3.55 / (large ? 2.4 : 1),
+        top = gl ? (1 - p.y) * 50 : 53 + t.z * 5.4 / (large ? 1.8 : 1);
       b.style.left = l + "%";
       b.style.top = top + "%";
       b.classList.toggle("picked", chosen === t.id);
       b.setAttribute("aria-pressed", String(chosen === t.id));
       b.title =
-        "Table " + (i + 1) + " · " + (lit(t, s) ? "In sun" : "In shade");
+        "Table " + (i + 1) + " · " + (lit(t, s, buildings) ? "In sun" : "In shade");
     });
   }
   function reset() {
@@ -130,7 +154,9 @@ export function venue(host, select) {
   return {
     webgl: !!gl,
     update(min, id, nextSettings) {
-      settings = solarSettings(nextSettings);
+      const next = solarSettings(nextSettings);
+      if (next.venueId !== settings.venueId) switchLayout(next.venueId);
+      settings = next;
       chosen = id;
       minute = min;
       render();
@@ -154,7 +180,7 @@ export function venue(host, select) {
     },
   };
 }
-function construct(scene) {
+function construct(scene, tables, buildings, large) {
   const gold = "#ce913e",
     cream = "#ffe9bf",
     rose = "#a62349",
@@ -359,6 +385,11 @@ function construct(scene) {
     for (let a of [-1, 1])
       disc(s * 0.65 + a * 0.55, 1.22, -8.54, 0.065, 1.18, gold);
   }
+  // Stretch the architecture, keeping furniture at its original physical size.
+  if (large) {
+    const scale = new T.Matrix4().makeScale(2.4, 1, 1.8);
+    for (const group of groups) for (const [matrix] of group) matrix.premultiply(scale);
+  }
   // Linen, chargers, chairs with sashes, and centrepieces
   for (const { x, z } of tables) {
     disc(x, 0.42, z, 1.15, 0.78, "#eac495");
@@ -397,7 +428,7 @@ function construct(scene) {
     scene.add(m);
   }
 }
-function drawPlan(c, w, h, s) {
+function drawPlan(c, w, h, s, tables, buildings, large) {
   c.width = w * 2;
   c.height = h * 2;
   const g = c.getContext("2d");
@@ -411,10 +442,11 @@ function drawPlan(c, w, h, s) {
   g.font = "13px Georgia";
   g.textAlign = "center";
   g.fillText("MANDAP", 250, 25);
+  if (large) g.scale(1 / 2.4, 1 / 1.8);
   for (const t of tables) {
-    const x = 250 + t.x * 17.75,
-      y = 159 + t.z * 16.2;
-    g.fillStyle = lit(t, s) ? "#fff7db" : "#c6bfc0";
+    const x = (large ? 600 : 250) + t.x * 17.75,
+      y = (large ? 286.2 : 159) + t.z * 16.2;
+    g.fillStyle = lit(t, s, buildings) ? "#fff7db" : "#c6bfc0";
     g.strokeStyle = "#b78950";
     for (let j = 0; j < 10; j++) {
       g.beginPath();

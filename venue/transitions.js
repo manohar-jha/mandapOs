@@ -1,4 +1,4 @@
-import { tables } from "../shared/wedding.js";
+
 
 // Unseated guests have a destination, but no route from a previous table.
 export function seatingChanges(guests, before, after) {
@@ -80,8 +80,7 @@ export function seatPlayback(host) {
   bar.append(caption, control);
   host.append(layer);
   host.after(bar);
-  const buttons = host.querySelectorAll(".pin");
-  const pins = new Map(tables.map((t, i) => [t.id, buttons[i]]));
+
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let frame = null, change, summary;
 
@@ -97,6 +96,7 @@ export function seatPlayback(host) {
   function play() {
     stop();
     if (bar.hidden || control.hidden || !host.clientWidth) return;
+    const pins = Array.from(host.querySelectorAll(".pin"), (pin,i) => ["T" + String(i+1).padStart(2,"0"), pin]);
     const first = change.routes[0];
     const lead = first.from ? 1650 : 0;
     const rest = change.routes.length - Number(!!lead);

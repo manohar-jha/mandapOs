@@ -18,7 +18,8 @@ let savedRev = 0,
   savedLabel = "Sample wedding";
 let wedding = { ...defaults, id: crypto.randomUUID() };
 const forecast = (n) => estimate(n, wedding);
-import { sample, tables } from "../shared/wedding.js";
+import { sample, grandSample, getVenue } from "../shared/wedding.js";
+let { tables } = getVenue();
 import { solve } from "../solver/engine.js";
 import {
   Sun,
@@ -321,7 +322,7 @@ function render() {
   $("opt").disabled = optimizing || !guests.length;
   $("rsvp").disabled = optimizing;
   $("mode").textContent =
-    "Rose Courtyard · " +
+    (wedding.venueId === "grand" ? "Grand Courtyard · " : "Rose Courtyard · ") +
     wedding.city +
     " · " +
     wedding.date +
@@ -373,7 +374,7 @@ function render() {
       label(selected.id) + " · " + count + "/" + selected.capacity + " seated · View details";
   } else if (page === "impact") {
     $("impact").innerHTML = dashboard({
-      guests,
+      tables, guests,
       assign,
       light,
       last: lastImpact?.mode === priority().value ? lastImpact : null,
@@ -442,11 +443,12 @@ function details(id) {
   );
 }
 function edit(g) {
-  if (!g && guests.length === 120) return notice("All 120 seats are in use.");
+  const capacity = tables.reduce((n,t) => n + t.capacity, 0);
+  if (!g && guests.length >= capacity) return notice("All " + capacity + " seats are in use.");
   const id =
     g?.id ||
     Array.from(
-      { length: 121 },
+      { length: capacity + 1 },
       (_, i) => "G" + String(i + 1).padStart(3, "0"),
     ).find((x) => !find(x));
   modal(
@@ -478,6 +480,10 @@ function edit(g) {
       needsAccessibleSeat: $("accessible").checked,
       keepApartFrom: Array.from($("apart").selectedOptions, (o) => o.value),
     };
+    if (guest.needsAccessibleSeat && !g?.needsAccessibleSeat &&
+        guests.filter(x => x.needsAccessibleSeat).length >= tables.reduce((n,t) => n + t.accessibleSeats, 0))
+      return notice("All accessible seats are in use.");
+    if (guest.keepApartFrom.length > 120) return notice("Select up to 120 separation rules per guest.");
     if (g) Object.assign(g, guest);
     else guests.push(guest);
     lastImpact = null;
@@ -499,7 +505,7 @@ function compare() {
 $("compare").onclick = compare;
 $("opt").onclick = () => optimize();
 $("rsvp").onclick = () => {
-  const { arrivals, error } = lateFamily(guests);
+  const { arrivals, error } = lateFamily(guests, tables);
   if (error) return modal("Last-minute RSVP", "<p>" + esc(error) + " Your plan is unchanged.</p>");
   optimize(arrivals);
 };
@@ -600,14 +606,14 @@ async function optimize(arrivals = [], choice = null) {
         "<p>" + esc(result.warnings[0]) + "</p>",
       );
     const { assignments: next } = result;
-    if (!completePlan(people, next)) throw Error("Invalid seat proposal");
+    if (!completePlan(people, next, tables)) throw Error("Invalid seat proposal");
     if (choice && people.some(g => choice.result.assignments[g.id] !== next[g.id]))
       return modal("Plan changed", "<p>The server returned a different plan. Refresh the planner and compare again. Your seating is unchanged.</p>");
     const moves = guests.filter(g => assign[g.id] && next[g.id] !== assign[g.id]).map(g => g.id);
     const before = summary(assign),
       after = summary(next, people);
     const changes = guests.filter((g) => next[g.id] !== assign[g.id]);
-    const families = measure(people, next, light);
+    const families = measure(people, next, light, tables);
     const seated = guests.filter(g => assign[g.id]).length;
     const incomingTables = new Set(arrivals.map(g => next[g.id]));
     const arrivalSummary = rsvp ? `
@@ -792,6 +798,8 @@ render();
 function activate(doc, source) {
   lastImpact = null;
   wedding = { ...doc };
+  tables = getVenue(doc.venueId).tables;
+  $("venueName").textContent = doc.venueId === "grand" ? "Grand Courtyard" : "Rose Courtyard";
   guests = doc.guests;
   assign = doc.assignments;
   min = base = doc.startMin;
@@ -822,8 +830,16 @@ function activate(doc, source) {
 $("create").onclick = () => {
   modal(
     "Create wedding",
-    '<form id="setup"><label>Couple names<input required maxlength="60" name="couple" placeholder="Riya & Dev"></label><label>Wedding date<input required name="day" type="date" min="2020-01-01" max="2100-12-31" value="2026-12-20"></label><label>City<select name="city"><option>Delhi</option><option>Jaipur</option><option>Lucknow</option></select></label><label>Start time · IST<input required type="time" name="start" min="09:00" max="16:00" step="900" value="11:00"></label><label>Venue<select><option>Rose Courtyard · 120 seats</option></select></label><p>Starts an empty list and replaces the current workspace. Save any changes first.</p><button class="primary">Create wedding</button></form>',
+    '<form id="setup"><label>Couple names<input required maxlength="60" name="couple" placeholder="Riya & Dev"></label><label>Wedding date<input required name="day" type="date" min="2020-01-01" max="2100-12-31" value="2026-12-20"></label><label>City<select name="city"><option>Delhi</option><option>Jaipur</option><option>Lucknow</option></select></label><label>Start time · IST<input required type="time" name="start" min="09:00" max="16:00" step="900" value="11:00"></label><label>Venue<select name="venue"><option value="courtyard">Rose Courtyard · 120 seats</option><option value="grand">Grand Courtyard · 500 seats</option></select></label><p>Starts an empty list and replaces the current workspace. Save any changes first.</p><button class="primary">Create wedding</button></form><button type="button" class="link" id="grandSample">Try Grand Courtyard with 400 sample guests</button>',
   );
+  $("grandSample").onclick = () => {
+    const people = grandSample();
+    const doc = { ...defaults, venueId: "grand", startMin: 660, id: crypto.randomUUID() };
+    const result = solve({ guests: people, mode: "balanced", tables: getVenue("grand").tables,
+      sunMinutesByTable: estimate(doc.startMin, doc) });
+    if (result.warnings.length) return notice(result.warnings[0]);
+    activate({ ...doc, guests: people, assignments: result.assignments });
+  };
   $("setup").onsubmit = (e) => {
     e.preventDefault();
     const f = new FormData(e.target),
@@ -835,6 +851,7 @@ $("create").onclick = () => {
       coupleNames: f.get("couple").trim(),
       date: f.get("day"),
       city: f.get("city"),
+      venueId: f.get("venue"),
       startMin: h * 60 + m,
       guests: [],
       assignments: {},
@@ -845,7 +862,7 @@ $("sample").onclick = () => $("reset").click();
 $("import").onclick = () => {
   modal(
     "Import guest list",
-    '<p>Use fictional data. Import replaces all guests and clears seating after confirmation.</p><a download="guests.csv" href="data:text/csv;charset=utf-8,' +
+    '<p>For 121–500 guests, create a wedding in Grand Courtyard first. Use fictional data. Import replaces all guests and clears seating after confirmation.</p><a download="guests.csv" href="data:text/csv;charset=utf-8,' +
       encodeURIComponent(template) +
       '">Download CSV template</a><label>CSV file<input type="file" id="csv" accept=".csv"></label><div id="preview"></div>',
   );
@@ -855,7 +872,7 @@ $("import").onclick = () => {
     out.textContent = "";
     if (!file) return;
     if (file.size > 200000) return (out.textContent = "File exceeds 200 KB.");
-    const result = preview(await file.text());
+    const result = preview(await file.text(), tables);
     if (e.target.files[0] !== file || !out.isConnected) return;
     const { list, errors } = result;
     if (errors.length)

@@ -22,8 +22,19 @@ export const cities = Object.freeze({
 export const solarDefaults = Object.freeze({
   city: "Delhi", date: "2026-12-20", venueId: "courtyard",
 });
-// One stable layout; fail explicitly instead of silently selecting another venue.
+// A wider courtyard with a clear central aisle and ten accessible tables.
+const grand = {
+  tables: Array.from({ length: 50 }, (_, i) => ({
+    id: "T" + String(i + 1).padStart(2, "0"),
+    x: ((i % 10) - 4.5) * 5 + (i % 10 < 5 ? -3 : 3),
+    z: Math.floor(i / 10) * 4.5 - 8,
+    capacity: 10,
+    accessibleSeats: [4, 5].includes(i % 10) ? 4 : 0,
+  })),
+  buildings: buildings.map(([x,z,w,d,h]) => [x*2.4,z*1.8,w*2.4,d*1.8,h*1.8]),
+};
 export function getVenue(venueId = "courtyard") {
+  if (venueId === "grand") return grand;
   if (venueId !== "courtyard") throw new RangeError("Unknown venue: " + venueId);
   return { tables, buildings };
 }
@@ -48,9 +59,9 @@ export function sun(min, settings) {
   return solarRay(min, solarSettings(settings));
 }
 // Intersect a ray from the tabletop toward the sun with each building prism.
-export function lit({ x, z }, [dx, dy, dz]) {
+export function lit({ x, z }, [dx, dy, dz], obstacles = buildings) {
   if (dy <= 0) return false;
-  return !buildings.some(([cx, cz, w, d, h]) => {
+  return !obstacles.some(([cx, cz, w, d, h]) => {
     const a = (cx - w / 2 - x) / (dx || 1e-12),
       b = (cx + w / 2 - x) / (dx || 1e-12);
     const c = (cz - d / 2 - z) / (dz || 1e-12),
@@ -65,10 +76,10 @@ export function forecast(min, settings) {
   if (!Number.isInteger(min) || min < 0 || min >= 1440)
     throw new RangeError("Start must be integer IST minutes after midnight");
   const config = solarSettings(settings);
-  const { tables } = getVenue(config.venueId);
+  const { tables, buildings: obstacles } = getVenue(config.venueId);
   const rays = Array.from({ length: 60 }, (_, i) => solarRay(min + i + 0.5, config));
   return Object.fromEntries(
-    tables.map((t) => [t.id, rays.filter((s) => lit(t, s)).length]),
+    tables.map((t) => [t.id, rays.filter((s) => lit(t, s, obstacles)).length]),
   );
 }
 export function sample() {
@@ -97,4 +108,15 @@ export function sample() {
     needsAccessibleSeat: [0, 5, 20, 42, 68].includes(i),
     keepApartFrom: i === 10 ? ["G021"] : [],
   }));
+}
+
+// Four independent guest lists with distinct guest, family and separation IDs.
+export function grandSample() {
+  return Array.from({length: 4}, (_, block) => {
+    const shift = id => "G" + String(Number(id.slice(1)) + block * 100).padStart(3,"0");
+    return sample().map(g => ({
+      ...g, id: shift(g.id), name: block ? g.name + " " + (block + 1) : g.name,
+      familyId: g.familyId + "-" + block, keepApartFrom: g.keepApartFrom.map(shift),
+    }));
+  }).flat();
 }
